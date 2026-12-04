@@ -72,7 +72,7 @@ private val DarkColors = darkColorScheme(
     inverseOnSurface = cerolynn_dark_bg,
     inversePrimary = md_theme_dark_inversePrimary,
     surfaceTint = cerolynn_dark_surface,
-    outlineVariant = md_theme_dark_outline_variant,
+    outlineVariant = md_theme_dark_outlineVariant,
     scrim = md_theme_dark_scrim,
 )
 
