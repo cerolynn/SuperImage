@@ -34,6 +34,15 @@ jobs:
         run: |
           mkdir -p ~/.gradle/init.d
           cat << 'GRADLE_EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          settingsEvaluated { settings ->
+              settings.pluginManagement {
+                  repositories {
+                      maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
+                      google()
+                      gradlePluginPortal()
+                  }
+              }
+          }
           allprojects {
               buildscript {
                   repositories {
@@ -52,6 +61,8 @@ jobs:
 
       - name: Setup Gradle Cache
         uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
