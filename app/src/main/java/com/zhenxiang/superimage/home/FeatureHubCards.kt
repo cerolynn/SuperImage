@@ -1,16 +1,22 @@
 package com.zhenxiang.superimage.home
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,7 +27,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,9 +38,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zhenxiang.superimage.R
+import com.zhenxiang.superimage.ui.mono.MonoAlertDialog
+import com.zhenxiang.superimage.ui.mono.MonoCancelDialogButton
+import com.zhenxiang.superimage.ui.mono.cerolynnInteractiveSink
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
-internal fun CerolynnHubTopBar(onSettingsClick: () -> Unit) {
+internal fun CerolynnHubTopBar(
+    headerConfig: HomeHeaderConfig,
+    onSettingsClick: () -> Unit
+) {
+    val customLogo by produceState<ImageBitmap?>(initialValue = null, headerConfig.customLogoPath) {
+        value = headerConfig.customLogoPath?.let { path ->
+            withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+            }
+        }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -40,42 +65,59 @@ internal fun CerolynnHubTopBar(onSettingsClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Logo kiri atas TANPA border, cukup warna latar lembut agar foto/vektor transparan menyatu rapi
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                .size(36.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_cerolynn_logo),
-                contentDescription = "Logo Cerolynn AI",
-                tint = Color.Unspecified,
-                modifier = Modifier.size(24.dp)
-            )
+            if (customLogo != null) {
+                Image(
+                    bitmap = customLogo!!,
+                    contentDescription = "Logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_cerolynn_logo),
+                    contentDescription = "Logo",
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(id = R.string.app_name),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp),
+                text = headerConfig.appTitle,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 16.sp),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "Creative & Offline AI Studio",
+                text = headerConfig.appSubtitle,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
-        IconButton(onClick = onSettingsClick) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .cerolynnInteractiveSink(sinkScale = 0.88f, delayBeforeActionMs = 80L, onClick = onSettingsClick),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_gear_24),
                 contentDescription = stringResource(id = R.string.settings),
-                tint = MaterialTheme.colorScheme.onBackground
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(21.dp)
             )
         }
     }
@@ -92,8 +134,8 @@ internal fun CategoryBubbleChip(label: String, selected: Boolean, onClick: () ->
             .clip(CircleShape)
             .background(bgColor)
             .border(1.dp, borderColor, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 60L, onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -105,33 +147,26 @@ internal fun CategoryBubbleChip(label: String, selected: Boolean, onClick: () ->
 }
 
 @Composable
-internal fun GlowingBookFeatureCard(
+internal fun GridFeatureSquareCard(
     feature: FeatureCardItem,
-    assignedCategories: Set<String>,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onEditCategoriesClick: () -> Unit
+    onOpenGearSettings: () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val customBitmap by produceState<ImageBitmap?>(initialValue = null, feature.customImagePath) {
+        value = feature.customImagePath?.let { path ->
+            withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+            }
+        }
+    }
 
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.955f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 550f),
-        label = "card_press_sink"
-    )
-    val glowAlpha by animateFloatAsState(
-        targetValue = if (isPressed) 0.45f else 0.24f,
-        label = "card_glow_alpha"
-    )
-    val cardShape = RoundedCornerShape(22.dp)
+    val cardShape = RoundedCornerShape(20.dp)
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .shadow(
-                elevation = if (isPressed) 2.dp else 10.dp,
+                elevation = 8.dp,
                 shape = cardShape,
                 ambientColor = feature.accentColor.copy(alpha = 0.45f),
                 spotColor = feature.accentColor.copy(alpha = 0.55f)
@@ -145,82 +180,278 @@ internal fun GlowingBookFeatureCard(
                 ),
                 shape = cardShape
             )
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 115L, onClick = onClick)
     ) {
+        // Pendaran cahaya (blur glow) otomatis menyesuaikan warna foto/aksen fitur
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
-                brush = Brush.radialGradient(listOf(feature.accentColor.copy(alpha = glowAlpha), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.2f), size.width * 0.65f),
-                radius = size.width * 0.65f,
-                center = Offset(size.width * 0.85f, size.height * 0.2f)
+                brush = Brush.radialGradient(listOf(feature.accentColor.copy(alpha = 0.30f), Color.Transparent), Offset(size.width * 0.82f, size.height * 0.18f), size.width * 0.85f),
+                radius = size.width * 0.85f,
+                center = Offset(size.width * 0.82f, size.height * 0.18f)
             )
             drawCircle(
-                brush = Brush.radialGradient(listOf(feature.secondaryGlow.copy(alpha = glowAlpha * 0.75f), Color.Transparent), Offset(size.width * 0.15f, size.height * 0.85f), size.width * 0.55f),
-                radius = size.width * 0.55f,
-                center = Offset(size.width * 0.15f, size.height * 0.85f)
+                brush = Brush.radialGradient(listOf(feature.secondaryGlow.copy(alpha = 0.22f), Color.Transparent), Offset(size.width * 0.18f, size.height * 0.88f), size.width * 0.75f),
+                radius = size.width * 0.75f,
+                center = Offset(size.width * 0.18f, size.height * 0.88f)
             )
         }
 
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(9.dp)) {
+            // Area visual 1:1 / kotak ringkas
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(146.dp)
-                    .padding(10.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .aspectRatio(1.18f)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xFF0C1018))
             ) {
-                BeforeAfterIllustrationCanvas(feature.previewStyle, feature.accentColor, feature.secondaryGlow, Modifier.fillMaxSize())
-                Box(
-                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.62f)).padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text("Sebelum", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
-                }
-                Row(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                if (customBitmap != null) {
+                    Image(
+                        bitmap = customBitmap!!,
+                        contentDescription = feature.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    // Overlay halus sesuai gaya Before/After pilihan
                     Box(
-                        modifier = Modifier.clip(CircleShape).background(feature.accentColor.copy(alpha = 0.28f)).border(0.8.dp, feature.accentColor.copy(alpha = 0.7f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text("✦ Sesudah", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.SemiBold)
-                    }
-                    Box(
-                        modifier = Modifier.size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)).border(0.8.dp, Color.White.copy(alpha = 0.25f), CircleShape).clickable(onClick = onEditCategoriesClick),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(painterResource(id = R.drawable.ic_tag_24), contentDescription = "Atur Kategori", tint = Color.White, modifier = Modifier.size(14.dp))
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Black.copy(alpha = 0.25f), Color.Transparent, feature.accentColor.copy(alpha = 0.22f))
+                                )
+                            )
+                    )
+                } else {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val midX = size.width * 0.5f
+                        drawRect(Brush.linearGradient(listOf(Color(0xFF141822), feature.accentColor.copy(alpha = 0.16f)), Offset.Zero, Offset(midX, size.height)), size = Size(midX, size.height))
+                        drawRect(Brush.linearGradient(listOf(feature.accentColor.copy(alpha = 0.36f), feature.secondaryGlow.copy(alpha = 0.28f), Color(0xFF131B2E)), Offset(midX, 0f), Offset(size.width, size.height)), topLeft = Offset(midX, 0f), size = Size(size.width - midX, size.height))
+                        val center = Offset(midX, size.height * 0.52f)
+                        drawCircle(feature.accentColor.copy(alpha = 0.25f), size.minDimension * 0.38f, center)
+                        drawCircle(feature.secondaryGlow.copy(alpha = 0.38f), size.minDimension * 0.21f, center)
+                        if (feature.beforeAfterStyle == BeforeAfterStyle.SPLIT_COMPARE) {
+                            drawLine(Color.White.copy(alpha = 0.8f), Offset(midX, 0f), Offset(midX, size.height), 1.5.dp.toPx())
+                        }
                     }
                 }
+
+                // Badge status di kiri atas
+                val topTag = when (feature.beforeAfterStyle) {
+                    BeforeAfterStyle.AI_ON_OFF -> "AI ON/OFF"
+                    BeforeAfterStyle.SPLIT_COMPARE -> "✦ HD"
+                    BeforeAfterStyle.GLOW_FOCUS -> feature.badge
+                }
                 Box(
-                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier.align(Alignment.TopStart).padding(7.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.62f)).padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
-                    Text(feature.badge, style = MaterialTheme.typography.labelSmall, color = feature.accentColor, fontWeight = FontWeight.SemiBold)
+                    Text(topTag, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = feature.accentColor, fontWeight = FontWeight.SemiBold)
+                }
+
+                // Tombol GERIGI di pojok kanan atas masing-masing fitur
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(7.dp)
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.68f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                        .clickable(onClick = onOpenGearSettings),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_gear_24),
+                        contentDescription = "Pengaturan Fitur",
+                        tint = Color.White,
+                        modifier = Modifier.size(15.dp)
+                    )
                 }
             }
 
-            Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp)) {
-                Text(feature.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(feature.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (assignedCategories.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Kategori: ${assignedCategories.joinToString(" • ")}", style = MaterialTheme.typography.labelSmall, color = feature.accentColor.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+            Spacer(modifier = Modifier.height(9.dp))
+            Text(
+                text = feature.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = feature.subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 15.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BeforeAfterIllustrationCanvas(style: PreviewStyle, accent: Color, secondary: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val midX = size.width * 0.5f
-        drawRect(Brush.linearGradient(listOf(Color(0xFF141822), accent.copy(alpha = 0.14f)), Offset.Zero, Offset(midX, size.height)), size = Size(midX, size.height))
-        drawRect(Brush.linearGradient(listOf(accent.copy(alpha = 0.34f), secondary.copy(alpha = 0.28f), Color(0xFF131B2E)), Offset(midX, 0f), Offset(size.width, size.height)), topLeft = Offset(midX, 0f), size = Size(size.width - midX, size.height))
-        val center = Offset(midX, size.height * 0.54f)
-        drawCircle(accent.copy(alpha = 0.22f), size.minDimension * 0.36f, center)
-        drawCircle(secondary.copy(alpha = 0.35f), size.minDimension * 0.20f, center)
-        drawLine(Color.White.copy(alpha = 0.85f), Offset(midX, 0f), Offset(midX, size.height), 2.dp.toPx())
+internal fun FeatureGearCustomizeDialog(
+    feature: FeatureCardItem,
+    allCategories: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (FeatureCardItem) -> Unit,
+    onResetDefault: () -> Unit
+) {
+    val context = LocalContext.current
+    var titleText by remember { mutableStateOf(feature.title) }
+    var subtitleText by remember { mutableStateOf(feature.subtitle) }
+    var selectedBeforeAfter by remember { mutableStateOf(feature.beforeAfterStyle) }
+    var customImagePath by remember { mutableStateOf(feature.customImagePath) }
+    var accentColor by remember { mutableStateOf(feature.accentColor) }
+    var secondaryGlow by remember { mutableStateOf(feature.secondaryGlow) }
+    var selectedCategories by remember { mutableStateOf(feature.defaultCategories.toSet()) }
+    var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            if (CerolynnPrefsRepository.checkUriSizeWithinLimit(context, uri)) {
+                pendingCropUri = uri
+            } else {
+                Toast.makeText(context, "Ukuran foto melebihi batas maksimal 100 MB!", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    MonoAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Atur Kartu Fitur") },
+        content = { padding, _ ->
+            Column(
+                modifier = Modifier
+                    .weight(1f, false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // 1. Nama Fitur Custom
+                Text("1. Nama Fitur", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = titleText,
+                    onValueChange = { titleText = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // 2. Metadata / Deskripsi Custom
+                Text("2. Metadata / Deskripsi Singkat", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = subtitleText,
+                    onValueChange = { subtitleText = it },
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // 3. Tampilan Before / After
+                Text("3. Gaya Tampilan Before / After", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                BeforeAfterStyle.values().forEach { styleItem ->
+                    val active = styleItem == selectedBeforeAfter
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .clickable { selectedBeforeAfter = styleItem }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(styleItem.label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        if (active) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    }
+                }
+
+                // 4. Ganti Foto Cover (Max 100MB + Crop 1:1) atau Reset Foto
+                Text("4. Foto Sampul Fitur (Maks. 100 MB, Crop 1:1)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { imagePicker.launch("image/*") },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Add Custom Image", style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val base = CerolynnPrefsRepository.hardcodedFeatures.first { it.id == feature.id }
+                            customImagePath = null
+                            accentColor = base.accentColor
+                            secondaryGlow = base.secondaryGlow
+                        },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Reset Foto", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+
+                // 5. Kategori Fitur (ditaruh di urutan paling bawah sesuai permintaan)
+                Text("5. Kategori Fitur", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                allCategories.forEach { cat ->
+                    val checked = selectedCategories.contains(cat)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (checked) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                            .clickable {
+                                selectedCategories = if (checked) selectedCategories - cat else selectedCategories + cat
+                            }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(cat, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        if (checked) Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    }
+                }
+
+                // Tombol Reset Semua ke Hardcode Default
+                TextButton(
+                    onClick = onResetDefault,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Reset Semua ke Pengaturan Default Bawaan")
+                }
+            }
+        },
+        buttons = {
+            MonoCancelDialogButton(onClick = onDismiss)
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = {
+                    onSave(
+                        feature.copy(
+                            title = titleText.trim().ifEmpty { feature.title },
+                            subtitle = subtitleText.trim().ifEmpty { feature.subtitle },
+                            beforeAfterStyle = selectedBeforeAfter,
+                            customImagePath = customImagePath,
+                            accentColor = accentColor,
+                            secondaryGlow = secondaryGlow,
+                            defaultCategories = selectedCategories.toList()
+                        )
+                    )
+                }
+            ) {
+                Text("Simpan")
+            }
+        }
+    )
+
+    pendingCropUri?.let { uri ->
+        SquareCropDialog(
+            imageUri = uri,
+            targetFileName = "feature_${feature.id}_${System.currentTimeMillis()}",
+            onDismiss = { pendingCropUri = null },
+            onCropped = { savedPath, newAccent, newSecondary ->
+                customImagePath = savedPath
+                accentColor = newAccent
+                secondaryGlow = newSecondary
+                pendingCropUri = null
+            }
+        )
     }
 }

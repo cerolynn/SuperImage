@@ -1,6 +1,5 @@
 package com.zhenxiang.superimage.home
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,57 +8,57 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.request.ImageRequest
-import coil.transition.CrossfadeTransition
+import androidx.compose.ui.unit.sp
 import com.arkivanov.essenty.lifecycle.ext.collectAsStateWithLifecycle
+import com.zhenxiang.realesrgan.UpscalingModel
 import com.zhenxiang.superimage.R
 import com.zhenxiang.superimage.shared.model.DataState
-import com.zhenxiang.superimage.ui.mono.BlurShadowImage
-import com.zhenxiang.superimage.utils.MimeType
+import com.zhenxiang.superimage.shared.model.OutputFormat
+import com.zhenxiang.superimage.ui.mono.CerolynnTransitionController
+import com.zhenxiang.superimage.ui.mono.MonoAlertDialog
+import com.zhenxiang.superimage.ui.mono.MonoCloseDialogButton
+import com.zhenxiang.superimage.ui.mono.cerolynnInteractiveSink
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeatureWorkspaceScreen(
     feature: FeatureCardItem,
     viewModel: HomePageComponent.ViewModel,
     onBack: () -> Unit
 ) {
-    BackHandler(onBack = onBack)
-
-    val multiImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNotEmpty()) viewModel.loadMultipleImages(uris)
+    val handleBack = {
+        CerolynnTransitionController.triggerBlurTransition()
+        onBack()
     }
+    BackHandler { handleBack() }
 
-    val imageQueue by viewModel.imageQueueFlow.collectAsStateWithLifecycle()
-    val selectedImageState by viewModel.selectedImageFlow.collectAsStateWithLifecycle()
+    val queue by viewModel.imageQueueFlow.collectAsStateWithLifecycle()
+    val selectedState by viewModel.selectedImageFlow.collectAsStateWithLifecycle()
     val selectedModel by viewModel.selectedUpscalingModelFlow.collectAsStateWithLifecycle()
     val selectedFormat by viewModel.selectedOutputFormatFlow.collectAsStateWithLifecycle()
 
-    var compactListMode by remember { mutableStateOf(false) }
+    var isLargePreview by remember { mutableStateOf(true) }
     var showOptionsDialog by remember { mutableStateOf(false) }
-    val activity = LocalContext.current as Activity
 
-    LaunchedEffect(imageQueue.size) {
-        if (imageQueue.size > 2) compactListMode = true
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) viewModel.loadMultipleImages(uris)
+    }
+
+    val activeIndex = remember(queue, selectedState) {
+        val currentFile = (selectedState as? DataState.Success)?.data?.tempFile
+        queue.indexOfFirst { it.tempFile == currentFile }.let { if (it >= 0) it else 0 }
     }
 
     Scaffold(
@@ -68,129 +67,176 @@ fun FeatureWorkspaceScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(painterResource(id = R.drawable.ic_arrow_back_24), contentDescription = stringResource(id = R.string.back), tint = MaterialTheme.colorScheme.onBackground)
+                IconButton(onClick = handleBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Kembali")
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(feature.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(feature.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                     Text(
-                        text = if (imageQueue.isEmpty()) "Pilih satu atau banyak gambar" else "${imageQueue.size} gambar siap diproses",
+                        text = if (queue.isEmpty()) "Pilih gambar untuk memulai" else "${queue.size} gambar siap diproses",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (imageQueue.isNotEmpty()) {
+                if (queue.isNotEmpty()) {
                     Surface(
-                        onClick = { compactListMode = !compactListMode },
                         shape = CircleShape,
-                        color = if (compactListMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, if (compactListMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(painterResource(id = R.drawable.ic_view_list_24), contentDescription = null, modifier = Modifier.size(14.dp), tint = if (compactListMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                            Text(if (compactListMode) "Kecil" else "Besar", style = MaterialTheme.typography.labelSmall, color = if (compactListMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 60L) {
+                            isLargePreview = !isLargePreview
                         }
+                    ) {
+                        Text(
+                            text = if (isLargePreview) "☰ Kecil" else "⛶ Besar",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
                 }
             }
         },
         bottomBar = {
-            WorkspaceBottomControls(
-                selectedModel = selectedModel,
-                selectedFormat = selectedFormat,
-                imageCount = imageQueue.size,
-                hasActiveImage = selectedImageState is DataState.Success,
-                onOpenOptions = { showOptionsDialog = true },
-                onStartUpscale = { viewModel.upscaleQueue(); viewModel.showReviewFlowConditionally(activity) }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.cerolynnInteractiveSink(sinkScale = 0.94f, delayBeforeActionMs = 70L) {
+                        showOptionsDialog = true
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(painterResource(id = R.drawable.ic_sliders_24), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Column {
+                            Text("Pilihan", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                            val modelTag = if (selectedModel.name.contains("ANIME")) "Anime" else "Foto HD"
+                            Text(
+                                text = "x${selectedModel.scale} Piksel • $modelTag • ${selectedFormat.formatName}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                val hasImages = queue.isNotEmpty()
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (hasImages) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .cerolynnInteractiveSink(sinkScale = 0.94f, delayBeforeActionMs = 85L) {
+                            if (hasImages) viewModel.upscaleQueue() else picker.launch("image/*")
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (hasImages) "✦ Tingkatkan (${queue.size})" else "✦ Pilih Gambar",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = if (hasImages) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         },
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
-
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (imageQueue.isEmpty()) {
-                Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
-                            .clickable { multiImagePicker.launch(MimeType.IMAGE) }
-                            .padding(horizontal = 24.dp, vertical = 36.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-                                Icon(painterResource(id = R.drawable.ic_image_24), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-                            }
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text("Pilih Gambar untuk Diproses", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text("Bisa pilih 1 foto atau banyak gambar sekaligus dari galeri", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            if (queue.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .padding(24.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, feature.accentColor.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
+                        .cerolynnInteractiveSink(sinkScale = 0.95f, delayBeforeActionMs = 80L) {
+                            picker.launch("image/*")
                         }
-                    }
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Ketuk untuk Memilih Gambar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Mendukung banyak gambar sekaligus (Batch)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            } else if (compactListMode) {
-                LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(imageQueue) { index, item ->
-                        val isActive = (selectedImageState as? DataState.Success)?.data?.tempFile == item.tempFile
-                        CompactImageQueueRow(index + 1, item, selectedModel, isActive, { viewModel.selectImageFromQueue(index) }, { viewModel.removeImageFromQueue(index) })
-                    }
-                    item {
-                        OutlinedButton(onClick = { multiImagePicker.launch(MimeType.IMAGE) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Tambah Gambar Lainnya")
-                        }
-                    }
-                }
+            } else if (isLargePreview) {
+                LargePreviewWorkspaceView(
+                    queue = queue,
+                    activeIndex = activeIndex,
+                    model = selectedModel,
+                    defaultAccent = feature.accentColor,
+                    onSelectIndex = { viewModel.selectImageFromQueue(it) },
+                    onRemoveIndex = { viewModel.removeImageFromQueue(it) },
+                    onAddMoreClick = { picker.launch("image/*") }
+                )
             } else {
-                val crossfadeTransition = remember { CrossfadeTransition.Factory(125) }
-                val activeImage = (selectedImageState as? DataState.Success)?.data ?: imageQueue.first()
-                Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    BlurShadowImage(
-                        model = ImageRequest.Builder(LocalContext.current).data(activeImage.tempFile).transitionFactory(crossfadeTransition).build(),
-                        contentDescription = activeImage.fileName,
-                        modifier = Modifier.weight(1f, fill = false),
-                        imageModifier = Modifier.padding(bottom = 12.dp).clip(RoundedCornerShape(18.dp))
-                    )
-                    Text("Resolusi asli: ${activeImage.width} × ${activeImage.height}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Resolusi hasil: ${activeImage.width * selectedModel.scale} × ${activeImage.height * selectedModel.scale}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
-                    if (activeImage.mayRunOutOfMemory(selectedModel)) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(stringResource(R.string.out_of_memory_warning_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        itemsIndexed(imageQueue) { idx, item ->
-                            MiniThumbnailChip(item, item.tempFile == activeImage.tempFile, { viewModel.selectImageFromQueue(idx) }, { viewModel.removeImageFromQueue(idx) })
-                        }
-                        item {
-                            Box(
-                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)).clickable { multiImagePicker.launch(MimeType.IMAGE) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Tambah Gambar", tint = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-                }
+                SmallQueueListView(
+                    queue = queue,
+                    activeIndex = activeIndex,
+                    model = selectedModel,
+                    accentColor = feature.accentColor,
+                    onSelectIndex = { viewModel.selectImageFromQueue(it) },
+                    onRemoveIndex = { viewModel.removeImageFromQueue(it) },
+                    onAddMoreClick = { picker.launch("image/*") }
+                )
             }
         }
     }
 
     if (showOptionsDialog) {
-        PilihanOptionsDialog(selectedModel, selectedFormat, { viewModel.selectedUpscalingModelFlow.tryEmit(it) }, { viewModel.selectedOutputFormatFlow.tryEmit(it) }, { showOptionsDialog = false })
+        MonoAlertDialog(
+            onDismissRequest = { showOptionsDialog = false },
+            title = { Text("Pilihan Model & Format") },
+            content = { dialogPadding, _ ->
+                Column(modifier = Modifier.padding(dialogPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Model AI", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    UpscalingModel.values().forEach { model ->
+                        val active = model == selectedModel
+                        val label = if (model.name.contains("ANIME")) "Anime & Ilustrasi (x${model.scale})" else "Foto Realis HD (x${model.scale})"
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent)
+                                .clickable {
+                                    CerolynnTransitionController.triggerBlurTransition()
+                                    viewModel.selectedUpscalingModelFlow.tryEmit(model)
+                                }
+                                .padding(10.dp)
+                        ) {
+                            Text(label, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                    Text("Format Output", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutputFormat.values().forEach { fmt ->
+                            FilterChip(
+                                selected = fmt == selectedFormat,
+                                onClick = { viewModel.selectedOutputFormatFlow.tryEmit(fmt) },
+                                label = { Text(fmt.formatName) }
+                            )
+                        }
+                    }
+                }
+            },
+            buttons = { MonoCloseDialogButton { showOptionsDialog = false } }
+        )
     }
 }

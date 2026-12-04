@@ -46,7 +46,7 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
 
     LaunchedEffect(selectedImageState) {
         if (selectedImageState is DataState.Success && activeFeature == null) {
-            activeFeature = FeatureHubRepository.builtInFeatures.first()
+            activeFeature = CerolynnPrefsRepository.hardcodedFeatures.first()
         }
     }
 
@@ -64,21 +64,33 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
     }
 
     val workProgressState by viewModel.workProgressFlow.collectAsStateWithLifecycle()
+    var minimizedToBackground by remember { mutableStateOf(false) }
+
+    // Munculkan lagi otomatis saat status berubah jadi Success / Failed
+    LaunchedEffect(workProgressState?.second) {
+        if (workProgressState?.second !is RealESRGANWorker.Progress.Running) {
+            minimizedToBackground = false
+        }
+    }
+
     workProgressState?.let {
-        UpscalingWork(
-            inputData = it.first,
-            progress = it.second,
-            onDismissRequest = {
-                viewModel.consumeWorkCompleted()
-                if (it.second is RealESRGANWorker.Progress.Success) {
-                    if (viewModel.hasMoreBatchItems()) viewModel.startNextBatchItem()
-                    else viewModel.clearSelectedImage()
-                }
-            },
-            onCancelClicked = { viewModel.cancelWork() },
-            onRetryClicked = { viewModel.upscale() },
-            onOpenOutputImageClicked = { intent -> openOutputImageLauncher.launch(intent) }
-        )
+        if (!minimizedToBackground) {
+            UpscalingWork(
+                inputData = it.first,
+                progress = it.second,
+                onDismissRequest = {
+                    viewModel.consumeWorkCompleted()
+                    if (it.second is RealESRGANWorker.Progress.Success) {
+                        if (viewModel.hasMoreBatchItems()) viewModel.startNextBatchItem()
+                        else viewModel.clearSelectedImage()
+                    }
+                },
+                onMinimizeToBackground = { minimizedToBackground = true },
+                onCancelClicked = { viewModel.cancelWork() },
+                onRetryClicked = { viewModel.upscale() },
+                onOpenOutputImageClicked = { intent -> openOutputImageLauncher.launch(intent) }
+            )
+        }
     }
 
     val showChangelogState by viewModel.showChangelogFlow.collectAsStateWithLifecycle()

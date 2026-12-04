@@ -31,6 +31,7 @@ import com.zhenxiang.realesrgan.JNIProgressTracker
 import com.zhenxiang.realesrgan.RealESRGAN
 import com.zhenxiang.realesrgan.UpscalingModel
 import com.zhenxiang.superimage.R
+import com.zhenxiang.superimage.home.CerolynnPrefsRepository
 import com.zhenxiang.superimage.shared.model.DataResult
 import com.zhenxiang.superimage.shared.model.OutputFormat
 import com.zhenxiang.superimage.utils.*
@@ -274,7 +275,7 @@ class RealESRGANWorker(
     }
 
     private fun createOutputDirPreQ(): File? {
-        val outputDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), OUTPUT_FOLDER_NAME)
+        val outputDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), CerolynnPrefsRepository.getOutputFolderName(applicationContext))
         val outputDirCreated = when {
             outputDir.exists() && !outputDir.isDirectory -> {
                 /**
@@ -301,7 +302,7 @@ class RealESRGANWorker(
                 put(MediaStore.Images.Media.MIME_TYPE, outputFormat.mimeType)
                 put(
                     MediaStore.Images.Media.RELATIVE_PATH,
-                    "${Environment.DIRECTORY_PICTURES}${File.separatorChar}$OUTPUT_FOLDER_NAME"
+                    "${Environment.DIRECTORY_PICTURES}${File.separatorChar}$CerolynnPrefsRepository.getOutputFolderName(applicationContext)"
                 )
             }
 
@@ -408,7 +409,7 @@ class RealESRGANWorker(
         private const val RESULT_NOTIFICATION_CHANNEL_ID = "result_ch"
         private const val PROGRESS_NOTIFICATION_ID = -1
 
-        private const val OUTPUT_FOLDER_NAME = "Cerolynn AI"
+        private const val CerolynnPrefsRepository.getOutputFolderName(applicationContext) = "Cerolynn AI"
     }
 }
 

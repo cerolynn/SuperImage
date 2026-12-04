@@ -2,212 +2,336 @@ package com.zhenxiang.superimage.home
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zhenxiang.realesrgan.UpscalingModel
-import com.zhenxiang.superimage.R
 import com.zhenxiang.superimage.shared.model.InputImage
-import com.zhenxiang.superimage.shared.model.OutputFormat
-import com.zhenxiang.superimage.ui.mono.MonoAlertDialog
+import com.zhenxiang.superimage.ui.mono.cerolynnInteractiveSink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+
+internal fun formatReadableBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 KB"
+    val kb = bytes / 1024.0
+    val mb = kb / 1024.0
+    return if (mb >= 1.0) String.format(Locale.US, "%.2f MB", mb)
+    else String.format(Locale.US, "%.0f KB", kb)
+}
 
 @Composable
-internal fun CompactImageQueueRow(
-    index: Int,
-    image: InputImage,
+internal fun SmallQueueListView(
+    queue: List<InputImage>,
+    activeIndex: Int,
     model: UpscalingModel,
-    isActive: Boolean,
-    onSelect: () -> Unit,
-    onRemove: () -> Unit
+    accentColor: Color,
+    onSelectIndex: (Int) -> Unit,
+    onRemoveIndex: (Int) -> Unit,
+    onAddMoreClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val thumb by produceState<ImageBitmap?>(initialValue = null, image.tempFile) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                val opts = BitmapFactory.Options().apply { inSampleSize = 6 }
-                BitmapFactory.decodeFile(image.tempFile.absolutePath, opts)?.asImageBitmap()
-            } catch (_: Exception) { null }
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isActive) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
-            .border(1.dp, if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
-            .clickable(onClick = onSelect)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            modifier = Modifier.size(50.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            if (thumb != null) Image(bitmap = thumb!!, contentDescription = image.fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            else Text("#$index", style = MaterialTheme.typography.labelMedium)
+        itemsIndexed(queue, key = { _, item -> item.tempFile.absolutePath }) { index, item ->
+            val isSelected = index == activeIndex
+            val fileSizeText = remember(item.tempFile.absolutePath) { formatReadableBytes(item.tempFile.length()) }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isSelected) accentColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface)
+                    .border(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .clickable { onSelectIndex(index) }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                QueueThumbnailBox(file = item.tempFile, sizeDp = 50)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.fileName,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "${item.width}×${item.height} → ${item.width * model.scale}×${item.height * model.scale}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Ukuran: $fileSizeText",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = accentColor
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                // Tombol silang merah tegas & lebih besar
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFEF4444).copy(alpha = 0.20f))
+                        .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.75f), RoundedCornerShape(10.dp))
+                        .cerolynnInteractiveSink(sinkScale = 0.88f, delayBeforeActionMs = 50L) {
+                            onRemoveIndex(index)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Hapus Foto",
+                        tint = Color(0xFFF87171),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(image.fileName, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text("${image.width}×${image.height}  →  ${image.width * model.scale}×${image.height * model.scale}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
-        IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Default.Close, contentDescription = "Hapus", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            OutlinedButton(
+                onClick = onAddMoreClick,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f))
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Tambah Gambar Lainnya", color = accentColor, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
 
 @Composable
-internal fun MiniThumbnailChip(image: InputImage, selected: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
-    val thumb by produceState<ImageBitmap?>(initialValue = null, image.tempFile) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
-                BitmapFactory.decodeFile(image.tempFile.absolutePath, opts)?.asImageBitmap()
-            } catch (_: Exception) { null }
+internal fun LargePreviewWorkspaceView(
+    queue: List<InputImage>,
+    activeIndex: Int,
+    model: UpscalingModel,
+    defaultAccent: Color,
+    onSelectIndex: (Int) -> Unit,
+    onRemoveIndex: (Int) -> Unit,
+    onAddMoreClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val activeItem = queue.getOrNull(activeIndex) ?: return
+    val stripListState = rememberLazyListState()
+
+    LaunchedEffect(activeIndex) {
+        if (activeIndex in queue.indices) {
+            stripListState.animateScrollToItem(activeIndex)
         }
     }
-    Box(modifier = Modifier.size(48.dp)) {
+
+    val previewData by produceState<Pair<ImageBitmap?, Color>>(initialValue = Pair(null, defaultAccent), activeItem.tempFile.absolutePath) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                val bmp = BitmapFactory.decodeFile(activeItem.tempFile.absolutePath, opts)
+                if (bmp != null) {
+                    val glow = CerolynnPrefsRepository.extractGlowColors(bmp).first
+                    Pair(bmp.asImageBitmap(), glow)
+                } else Pair(null, defaultAccent)
+            }.getOrDefault(Pair(null, defaultAccent))
+        }
+    }
+
+    val dynamicGlow = previewData.second
+    var dragAccum by remember { mutableStateOf(0f) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Bingkai pratinjau ukuran TETAP (weight 1f) supaya thumbnail bawah TIDAK ikut naik turun
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(if (selected) 1.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                .clickable(onClick = onClick),
+                .weight(1f)
+                .fillMaxWidth()
+                .pointerInput(activeIndex, queue.size) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragAccum = 0f },
+                        onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
+                        onDragEnd = {
+                            if (dragAccum < -65f && activeIndex < queue.lastIndex) {
+                                onSelectIndex(activeIndex + 1)
+                            } else if (dragAccum > 65f && activeIndex > 0) {
+                                onSelectIndex(activeIndex - 1)
+                            }
+                        }
+                    )
+                },
             contentAlignment = Alignment.Center
         ) {
-            if (thumb != null) Image(bitmap = thumb!!, contentDescription = image.fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
-        Box(
-            modifier = Modifier.align(Alignment.TopEnd).size(16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.background.copy(alpha = 0.85f)).clickable(onClick = onRemove),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.Close, contentDescription = "Hapus", modifier = Modifier.size(11.dp), tint = MaterialTheme.colorScheme.onBackground)
-        }
-    }
-}
+            // Pendaran cahaya belakang mengikuti warna foto aktif
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(dynamicGlow.copy(alpha = 0.34f), Color.Transparent),
+                        center = center,
+                        radius = size.minDimension * 0.56f
+                    ),
+                    radius = size.minDimension * 0.56f,
+                    center = center
+                )
+            }
 
-@Composable
-internal fun WorkspaceBottomControls(
-    selectedModel: UpscalingModel,
-    selectedFormat: OutputFormat,
-    imageCount: Int,
-    hasActiveImage: Boolean,
-    onOpenOptions: () -> Unit,
-    onStartUpscale: () -> Unit
-) {
-    val modelSummary = when (selectedModel) {
-        UpscalingModel.X2_PLUS -> "x4 Piksel • Foto"
-        UpscalingModel.X4_PLUS -> "x16 Piksel • Foto HD"
-        UpscalingModel.X4_PLUS_ANIME -> "x16 Piksel • Anime"
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(
-                onClick = onOpenOptions,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp)
+                    .shadow(16.dp, RoundedCornerShape(22.dp), ambientColor = dynamicGlow.copy(alpha = 0.5f), spotColor = dynamicGlow.copy(alpha = 0.6f))
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color(0xFF0E121B))
+                    .border(1.2.dp, dynamicGlow.copy(alpha = 0.55f), RoundedCornerShape(22.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                Icon(painterResource(id = R.drawable.ic_sliders_24), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Column {
-                    Text("Pilihan", style = MaterialTheme.typography.labelLarge)
-                    Text("$modelSummary • ${selectedFormat.formatName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val bmp = previewData.first
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = activeItem.fileName,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(8.dp)
+                    )
+                } else {
+                    CircularProgressIndicator(color = dynamicGlow, modifier = Modifier.size(30.dp))
                 }
             }
-            Button(
-                onClick = onStartUpscale,
-                enabled = hasActiveImage,
-                modifier = Modifier.weight(1f).height(52.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(painterResource(id = R.drawable.ic_sparkles_24), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(if (imageCount > 1) "Tingkatkan ($imageCount)" else "Tingkatkan", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-            }
         }
-    }
-}
 
-@Composable
-internal fun PilihanOptionsDialog(
-    selectedModel: UpscalingModel,
-    selectedFormat: OutputFormat,
-    onModelSelected: (UpscalingModel) -> Unit,
-    onFormatSelected: (OutputFormat) -> Unit,
-    onDismiss: () -> Unit
-) {
-    MonoAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Pilihan Peningkatan") },
-        content = { padding, _ ->
-            Column(
-                modifier = Modifier.weight(1f, false).verticalScroll(rememberScrollState()).padding(padding),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Faktor & Mesin AI", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
-                UpscalingModel.VALUES.forEach { model ->
-                    val desc = when (model) {
-                        UpscalingModel.X2_PLUS -> "Perbesaran 4x area piksel — cepat & hemat RAM untuk potret"
-                        UpscalingModel.X4_PLUS -> "Perbesaran 16x area piksel — detail tajam untuk foto realis"
-                        UpscalingModel.X4_PLUS_ANIME -> "Perbesaran 16x area piksel — garis halus untuk anime & ilustrasi"
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Info resolusi & ukuran file MB tetap rapi di bawah kotak utama
+        val sizeStr = remember(activeItem.tempFile.absolutePath) { formatReadableBytes(activeItem.tempFile.length()) }
+        Text(
+            text = "Resolusi asli: ${activeItem.width} × ${activeItem.height}  •  $sizeStr",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "Resolusi hasil: ${activeItem.width * model.scale} × ${activeItem.height * model.scale}",
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Strip thumbnail bawah yang STAY diam & bisa digeser jari seperti galeri kamera
+        LazyRow(
+            state = stripListState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            itemsIndexed(queue, key = { _, item -> item.tempFile.absolutePath }) { idx, item ->
+                val selected = idx == activeIndex
+                Box(modifier = Modifier.size(58.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) dynamicGlow else MaterialTheme.colorScheme.outline,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable { onSelectIndex(idx) }
+                    ) {
+                        QueueThumbnailBox(file = item.tempFile, sizeDp = 58)
                     }
-                    OptionChoiceCard(stringResource(id = model.labelRes), desc, model == selectedModel) { onModelSelected(model) }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Format Keluaran", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
-                OutputFormat.VALUES.forEach { fmt ->
-                    val desc = if (fmt == OutputFormat.PNG) "Ideal untuk ilustrasi, logo, dan teks tanpa kompresi pecah."
-                    else "Ideal untuk foto asli dengan ukuran file yang lebih ringan."
-                    OptionChoiceCard(fmt.formatName, desc, fmt == selectedFormat) { onFormatSelected(fmt) }
+                    // Tombol hapus kecil merah di pojok kanan atas thumbnail
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFEF4444))
+                            .clickable { onRemoveIndex(idx) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Hapus", tint = Color.White, modifier = Modifier.size(12.dp))
+                    }
                 }
             }
-        },
-        buttons = { Button(onClick = onDismiss) { Text("Selesai") } }
-    )
+            item {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                        .cerolynnInteractiveSink(sinkScale = 0.9f, delayBeforeActionMs = 50L, onClick = onAddMoreClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Tambah", tint = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
 }
 
 @Composable
-private fun OptionChoiceCard(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
-    val bgColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bgColor).clickable(onClick = onClick).padding(12.dp)
+internal fun QueueThumbnailBox(file: File, sizeDp: Int) {
+    val thumb by produceState<ImageBitmap?>(initialValue = null, file.absolutePath) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Box(
+        modifier = Modifier.size(sizeDp.dp).background(Color(0xFF131824)),
+        contentAlignment = Alignment.Center
     ) {
-        Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = contentColor)
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = contentColor.copy(alpha = if (selected) 0.9f else 0.75f))
+        if (thumb != null) {
+            Image(bitmap = thumb!!, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
     }
 }
