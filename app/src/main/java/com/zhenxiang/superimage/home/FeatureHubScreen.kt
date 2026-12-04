@@ -155,7 +155,7 @@ fun FeatureHubScreen(
 }
 
 @Composable
-private fun AddCategoryDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+@OptIn(ExperimentalMaterial3Api::class) private fun AddCategoryDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     MonoAlertDialog(
         onDismissRequest = onDismiss,

@@ -134,7 +134,7 @@ class HomePageComponent(
             val current = imageQueueFlow.value.toMutableList()
             if (index !in current.indices) return
             val removed = current.removeAt(index)
-            imageQueueFlow.emit(current)
+            imageQueueFlow.tryEmit(current)
             viewModelScope.launch(Dispatchers.IO) { realESRGANWorkerManager.deleteTempImageFile(removed.tempFile) }
             if (current.isEmpty()) _selectedImageFlow.tryEmit(null)
             else if ((_selectedImageFlow.value as? DataState.Success)?.data?.tempFile == removed.tempFile) _selectedImageFlow.tryEmit(DataState.Success(current.first()))
