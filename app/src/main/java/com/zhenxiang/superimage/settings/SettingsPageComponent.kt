@@ -30,7 +30,7 @@ class SettingsPageComponent(
 
     companion object {
 
-        const val GITHUB_PAGE_URL = "github.com/Lucchetto/SuperImage"
+        const val GITHUB_PAGE_URL = "github.com/cerolynn/SuperImage"
 
         fun openGithubPage(context: Context) {
             context.startActivity(IntentUtils.openStringUriIntent("https://$GITHUB_PAGE_URL"))

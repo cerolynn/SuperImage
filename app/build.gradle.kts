@@ -15,7 +15,7 @@ android {
     val changelogFileName = "changelog.txt"
 
     defaultConfig {
-        applicationId = "com.zhenxiang.superimage"
+        applicationId = "com.cerolynn.superimage"
         minSdk = 24
         targetSdk = 33
         versionCode = 134
