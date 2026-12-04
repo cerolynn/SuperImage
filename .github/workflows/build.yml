@@ -25,8 +25,10 @@ jobs:
 
       - name: Install CMake 3.22.1
         run: |
-          SDKMANAGER=$(find /usr/local/lib/android/sdk -name sdkmanager | head -n 1)
-          yes | "$SDKMANAGER" "cmake;3.22.1"
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMGR=$(find "$SDK_DIR" -type f -name "sdkmanager" | head -n 1)
+          (yes || true) | "$SDKMGR" --sdk_root="$SDK_DIR" "cmake;3.22.1"
+          ls -la "$SDK_DIR/cmake"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
