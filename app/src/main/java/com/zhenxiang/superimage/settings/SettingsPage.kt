@@ -226,3 +226,19 @@ private fun LicenseAndCopyrightDialog(onDismissRequest: () -> Unit) {
         buttons = { MonoCloseDialogButton(onDismissRequest) }
     )
 }
+
+@Composable
+private fun TopBar(navigation: com.arkivanov.decompose.router.stack.StackNavigation<com.zhenxiang.superimage.navigation.RootComponent.Config>) = MonoAppBar(
+    title = { Text(stringResource(id = R.string.settings)) },
+    leadingIcon = {
+        IconButton(onClick = {
+            CerolynnTransitionController.triggerBlurTransition()
+            navigation.pop()
+        }) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_arrow_back_24),
+                contentDescription = stringResource(id = R.string.back)
+            )
+        }
+    }
+)

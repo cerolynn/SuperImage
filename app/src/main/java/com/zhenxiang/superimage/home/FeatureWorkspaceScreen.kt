@@ -33,7 +33,7 @@ import com.zhenxiang.superimage.ui.mono.MonoCloseDialogButton
 import com.zhenxiang.superimage.ui.mono.cerolynnInteractiveSink
 
 @Composable
-fun FeatureWorkspaceScreen(
+@OptIn(ExperimentalMaterial3Api::class) fun FeatureWorkspaceScreen(
     feature: FeatureCardItem,
     viewModel: HomePageComponent.ViewModel,
     onBack: () -> Unit
