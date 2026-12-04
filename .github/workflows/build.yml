@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,6 +22,11 @@ jobs:
         with:
           java-version: '11'
           distribution: 'temurin'
+
+      - name: Install CMake 3.22.1
+        run: |
+          SDKMANAGER=$(find /usr/local/lib/android/sdk -name sdkmanager | head -n 1)
+          yes | "$SDKMANAGER" "cmake;3.22.1"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
