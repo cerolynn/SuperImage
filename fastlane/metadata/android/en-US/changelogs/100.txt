@@ -1,0 +1,3 @@
+Cerolynn AI v1.0.0
+- Rilis perdana Cerolynn AI berbasis mesin pemrosesan gambar offline
+- Pembaruan antarmuka gelap modern dan tipografi bersih

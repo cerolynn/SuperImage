@@ -1,7 +1,7 @@
 <resources>
     <string name="font_family">@string/source_serif_pro_font</string>
 
-    <string name="app_name">SuperImage</string>
+    <string name="app_name">Cerolynn AI</string>
 
     <string name="time_unit_space">\u0020</string>
     <string name="word_space">\u0020</string>

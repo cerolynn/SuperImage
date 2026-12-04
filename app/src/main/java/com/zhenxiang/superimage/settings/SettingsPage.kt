@@ -1,10 +1,11 @@
 package com.zhenxiang.superimage.settings
 
-import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.outlined.Info
@@ -12,10 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.pop
 import com.zhenxiang.superimage.BuildConfig
@@ -24,7 +25,6 @@ import com.zhenxiang.superimage.common.Identifiable
 import com.zhenxiang.superimage.navigation.RootComponent
 import com.zhenxiang.superimage.ui.daynight.DayNightMode
 import com.zhenxiang.superimage.ui.mono.*
-import com.zhenxiang.superimage.ui.theme.MonoTheme
 import com.zhenxiang.superimage.ui.theme.border
 import com.zhenxiang.superimage.ui.theme.spacing
 import kotlinx.coroutines.launch
@@ -35,6 +35,8 @@ fun SettingsPage(component: SettingsPageComponent) = Scaffold(
     topBar = { TopBar(component.navigation) },
     contentWindowInsets = WindowInsets.safeDrawing
 ) { padding ->
+    var showLicenseDialog by remember { mutableStateOf(false) }
+
     LazyColumn(modifier = Modifier.padding(padding)) {
         item {
             SelectionPreferenceItem(
@@ -59,39 +61,14 @@ fun SettingsPage(component: SettingsPageComponent) = Scaffold(
             )
         }
         item {
-            val context = LocalContext.current
             ListItem(
                 leadingIcon = {
-                    Icon(painterResource(id = R.drawable.ic_telegram_24), contentDescription = null)
+                    Icon(Icons.Default.List, contentDescription = null)
                 },
-                label = { Text(stringResource(id = R.string.telegram_group_title)) },
-                content = { Text(stringResource(id = R.string.telegram_group_desc)) }
+                label = { Text("Lisensi & Hak Cipta") },
+                content = { Text("Ketentuan sumber terbuka GNU GPLv3 & atribusi pengembang awal") }
             ) {
-                SettingsPageComponent.openTelegramGroup(context)
-            }
-        }
-        item {
-            val context = LocalContext.current
-            ListItem(
-                leadingIcon = {
-                    Icon(painterResource(id = R.drawable.ic_patreon_24), contentDescription = null)
-                },
-                label = { Text(stringResource(id = R.string.patreon_title)) },
-                content = { Text(stringResource(id = R.string.patreon_desc)) }
-            ) {
-                SettingsPageComponent.openPatreonPage(context)
-            }
-        }
-        item {
-            val context = LocalContext.current
-            ListItem(
-                leadingIcon = {
-                    Icon(painterResource(id = R.drawable.ic_github_24), contentDescription = null)
-                },
-                label = { Text(stringResource(id = R.string.project_page_title)) },
-                content = { Text(stringResource(id = R.string.project_page_desc)) }
-            ) {
-                SettingsPageComponent.openGithubPage(context)
+                showLicenseDialog = true
             }
         }
         item {
@@ -102,6 +79,58 @@ fun SettingsPage(component: SettingsPageComponent) = Scaffold(
             )
         }
     }
+
+    if (showLicenseDialog) {
+        LicenseAndCopyrightDialog(onDismissRequest = { showLicenseDialog = false })
+    }
+}
+
+@Composable
+private fun LicenseAndCopyrightDialog(onDismissRequest: () -> Unit) {
+    MonoAlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text("Lisensi & Hak Cipta") },
+        content = { padding, _ ->
+            Column(
+                modifier = Modifier
+                    .weight(1f, false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Cerolynn AI (Versi 1.0.0)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Dikembangkan dan dimodifikasi oleh Cerolynn sebagai ruang kerja kreatif dan AI lokal berfokus privasi.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = "Atribusi Pembuat Awal",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Perangkat lunak ini dibangun di atas fondasi kode sumber terbuka (open-source) yang awalnya dibuat dan dipublikasikan oleh Zhenxiang (Lucchetto) sebelum dimodifikasi menjadi Cerolynn AI.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = "Lisensi GNU General Public License v3.0 (GPLv3)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Aplikasi ini dilisensikan di bawah GNU GPLv3. Apabila aplikasi ini didistribusikan ulang atau dipublikasikan kepada publik, pemberitahuan hak cipta asli dan lisensi ini wajib tetap dipertahankan, serta kode sumber lengkap dari versi modifikasi harus tersedia secara terbuka (open-source) di bawah lisensi GPLv3 yang sama.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        },
+        buttons = {
+            MonoCancelDialogButton(onClick = onDismissRequest)
+        }
+    )
 }
 
 @Composable
@@ -142,10 +171,16 @@ private fun ListItem(
     }
     Column(modifier = columnModifier) {
         ProvideTextStyle(
-            value = MaterialTheme.typography.headlineSmall,
+            value = MaterialTheme.typography.titleLarge,
             content = label
         )
-        content()
+        Spacer(modifier = Modifier.height(4.dp))
+        ProvideTextStyle(
+            value = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            content = content
+        )
     }
 }
 
@@ -170,9 +205,7 @@ private fun <T: Identifiable<Int>> SelectionPreferenceDialog(
             ) {
                 items(values) {
                     MonoRadioButton(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(),
+                        modifier = Modifier.fillMaxWidth(),
                         label = { Text(valueToString(it)) },
                         selected = selectedValue == it.id
                     ) {
@@ -198,7 +231,6 @@ private fun <T: Identifiable<Int>> SelectionPreferenceItem(
     leadingIcon: (@Composable (Int) -> Unit)? = null,
     label: @Composable () -> Unit,
 ) {
-
     val value by state.state
     var dialogOpen by remember { mutableStateOf(false) }
 
@@ -220,19 +252,6 @@ private fun <T: Identifiable<Int>> SelectionPreferenceItem(
             state = state,
             values = values,
             valueToString = valueToString
-        )
-    }
-}
-
-@Composable
-@Preview(showBackground = true)
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
-private fun ListItemPreview() = MonoTheme {
-    Surface {
-        ListItem(
-            leadingIcon = { Icon(Icons.Default.List, contentDescription = null) },
-            label = { Text("Item label") },
-            content = { Text("Item content") }
         )
     }
 }

@@ -408,7 +408,7 @@ class RealESRGANWorker(
         private const val RESULT_NOTIFICATION_CHANNEL_ID = "result_ch"
         private const val PROGRESS_NOTIFICATION_ID = -1
 
-        private const val OUTPUT_FOLDER_NAME = "SuperImage"
+        private const val OUTPUT_FOLDER_NAME = "Cerolynn AI"
     }
 }
 

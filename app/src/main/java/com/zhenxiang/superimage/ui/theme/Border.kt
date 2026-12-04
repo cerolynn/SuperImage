@@ -6,13 +6,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
 object BorderThickness {
-
-    val thin = 0.75.dp
-    val regular = 1.25.dp
-
+    val thin = 0.5.dp
+    val regular = 0.85.dp
 }
-object Border {
 
+object Border {
     val Border.thickness: BorderThickness
         get() = BorderThickness
 
