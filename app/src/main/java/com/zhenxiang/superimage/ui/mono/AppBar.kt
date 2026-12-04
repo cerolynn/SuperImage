@@ -36,7 +36,7 @@ fun MonoAppBar(
     leadingIcon()
     Box(modifier = Modifier.padding(MaterialTheme.spacing.level3)) {
         ProvideTextStyle(
-            value = MaterialTheme.typography.displayMedium,
+            value = MaterialTheme.typography.titleLarge,
             content = title
         )
     }
