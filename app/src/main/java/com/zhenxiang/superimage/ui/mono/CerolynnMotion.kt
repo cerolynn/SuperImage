@@ -12,9 +12,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.zhenxiang.superimage.home.CerolynnPrefsRepository
 import kotlinx.coroutines.*
 
 object CerolynnTransitionController {
@@ -44,9 +42,7 @@ object CerolynnTransitionController {
 
 @Composable
 fun CerolynnScreenBlurWrapper(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val settings = remember(CerolynnTransitionController.enterPulse) { CerolynnPrefsRepository.loadAppSettings(context) }
-    val maxBlur = settings.blurIntensity.coerceIn(0f, 36f)
+    val maxBlur = 16f
     val exiting = CerolynnTransitionController.isExiting
     val enterPulse = CerolynnTransitionController.enterPulse
     val blurAmount = remember { Animatable(0f) }

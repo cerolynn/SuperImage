@@ -306,7 +306,6 @@ fun SettingsMenuTile(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(painter = painterResource(id = iconRes), contentDescription = title, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
-            )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))

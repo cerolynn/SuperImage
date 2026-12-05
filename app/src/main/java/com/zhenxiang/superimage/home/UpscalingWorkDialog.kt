@@ -188,13 +188,12 @@ private fun SuccessDialog(
                     modifier = Modifier.size(44.dp)
                 ) {
                     Image(painter = painterResource(id = R.drawable.ic_cerolynn_share), contentDescription = "Bagikan", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(19.dp).clip(RoundedCornerShape(6.dp)))
-                    )
                 }
 
                 // TENGAH: Tombol Buka
                 Button(
                     onClick = { onOpenOutputImageClicked(IntentUtils.viewImageIntent(progress.outputFileUri)) },
-                    modifier = Modifier.weight(1f).height(210.dp)
+                    modifier = Modifier.weight(1f).height(46.dp)
                 ) {
                     Text("Buka", fontWeight = FontWeight.Bold)
                 }
