@@ -281,7 +281,7 @@ class RealESRGANWorker(
 
     private fun setupProgressNotificationBuilder() = with(applicationContext) {
         val verb = CerolynnProgressLock.activeStatusVerb.value.ifBlank { "Mempertajam" }
-        val openIntent = openProgressPendingIntent(this)
+        val openIntent = openProgressPendingIntent(this@RealESRGANWorker)
         val paused = CerolynnPauseController.isPaused.value
         progressNotificationBuilder.apply {
             setTitleAndTicker(if (paused) "Dijeda: $inputImageName" else "$verb $inputImageName")
@@ -362,7 +362,7 @@ class RealESRGANWorker(
         } else {
             notificationBuilder.priority = NotificationCompat.PRIORITY_HIGH
         }
-        val openAppIntent = openProgressPendingIntent(this)
+        val openAppIntent = openProgressPendingIntent(this@RealESRGANWorker)
         if (dataResult is DataResult.Success) {
             notificationBuilder.apply {
                 setTitleAndTicker("Selesai: $inputImageName")

@@ -31,7 +31,7 @@ object AiBrainRegistry {
             badge = "Anime 4x",
             scale = 4,
             engineType = AiEngineType.REAL_ESRGAN,
-            esrganModel = UpscalingModel.X4_ANIME,
+            esrganModel = UpscalingModel.X4_PLUS_ANIME,
             defaultStatusVerb = "Mempertajam"
         ),
         AiBrainSpec(
@@ -61,7 +61,7 @@ object AiBrainRegistry {
             badge = "Vektor 4x",
             scale = 4,
             engineType = AiEngineType.REAL_ESRGAN,
-            esrganModel = UpscalingModel.X4_ANIME,
+            esrganModel = UpscalingModel.X4_PLUS_ANIME,
             defaultStatusVerb = "Menghaluskan vektor"
         ),
         AiBrainSpec(

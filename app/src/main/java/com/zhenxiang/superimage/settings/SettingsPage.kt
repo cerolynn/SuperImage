@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -314,7 +314,7 @@ fun SettingsMenuTile(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (showArrow) {
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -492,15 +492,15 @@ private fun UiInterfaceSubScreen(
 
     when (route) {
         "theme" -> {
-            val currentTheme by viewModel.themeModeFlow.collectAsStateWithLifecycle()
+            val currentThemeId by viewModel.themeMode.flow.collectAsStateWithLifecycle(initialValue = DayNightMode.AUTO.id)
             listOf(
-                DayNightMode.FOLLOW_SYSTEM to "Mengikuti Perangkat",
-                DayNightMode.LIGHT to "Mode Terang",
-                DayNightMode.DARK to "Mode Gelap"
+                DayNightMode.AUTO to "Mengikuti Perangkat",
+                DayNightMode.DAY to "Mode Terang",
+                DayNightMode.NIGHT to "Mode Gelap"
             ).forEach { (mode, label) ->
-                val selected = currentTheme == mode
+                val selected = currentThemeId == mode.id
                 SettingsMenuTile(R.drawable.ic_cerolynn_ui, label, if (selected) "Aktif sekarang" else "Ketuk untuk menerapkan", false) {
-                    viewModel.themeModeFlow.tryEmit(mode)
+                    viewModel.themeMode.update(mode.id)
                 }
             }
         }

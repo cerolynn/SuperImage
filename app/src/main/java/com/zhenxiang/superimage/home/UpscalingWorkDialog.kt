@@ -90,7 +90,7 @@ private fun RunningDialog(
                 }
                 Text(
                     if (progress.estimatedMillisLeft == JNIProgressTracker.INDETERMINATE_TIME) "Sedang memproses secara lokal di perangkat..."
-                    else stringResource(id = R.string.estimated_time_template, TimeUtils.periodToString(LocalContext.current, progress.estimatedMillisLeft))
+                    else stringResource(id = R.string.progress_and_estimated_time_template, progress.progress.roundToInt(), TimeUtils.periodToString(LocalContext.current, progress.estimatedMillisLeft))
                 )
             }
         },
@@ -310,7 +310,7 @@ private fun ResultInteractivePreviewBox(
 private fun Modifier.drawWithSplitClip(splitFraction: Float): Modifier = this.then(
     androidx.compose.ui.draw.drawWithContent {
         val path = Path().apply {
-            addRect(Rect(0f, 0f, size.width * splitFraction, size.height))
+            addRect(Rect(0f, 0f, this@drawWithContent.size.width * splitFraction, this@drawWithContent.size.height))
         }
         clipPath(path) {
             this@drawWithContent.drawContent()
@@ -321,7 +321,7 @@ private fun Modifier.drawWithSplitClip(splitFraction: Float): Modifier = this.th
 @Composable
 private fun FailedDialog(progress: RealESRGANWorker.Progress.Failed, onDismissRequest: () -> Unit, onRetryClicked: () -> Unit) = MonoAlertDialog(
     onDismissRequest = onDismissRequest,
-    title = { Text(stringResource(id = if (progress.error == InterpreterError.CREATE_SESSION) R.string.upscaling_worker_error_no_backend_title else R.string.error_dialog_title)) },
+    title = { Text(if (progress.error == InterpreterError.CREATE_SESSION) stringResource(id = R.string.upscaling_worker_error_no_backend_title) else "Gagal Memproses Gambar") },
     content = { padding, _ ->
         Text(
             modifier = Modifier.padding(padding),
