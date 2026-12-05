@@ -200,9 +200,9 @@ fun FeatureWorkspaceScreen(
                     Text("Mendukung banyak gambar sekaligus (Batch)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                AnimatedContent(
+                Crossfade(
                     targetState = isLargePreview,
-                    transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(220), 0.95f)) togetherWith (fadeOut(tween(170)) + scaleOut(tween(170), 0.96f)) },
+                    animationSpec = tween(220),
                     label = "previewSwitch"
                 ) { large ->
                     if (large) {
