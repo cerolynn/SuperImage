@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +36,8 @@ fun FeatureGearCustomizeDialog(
     var selectedTag by remember { mutableStateOf(feature.tagText.ifBlank { "Tidak Ada" }) }
     var statusVerb by remember { mutableStateOf(feature.statusVerb) }
     var coverPath by remember { mutableStateOf(feature.customCoverPath) }
+    var sheenEnabled by remember { mutableStateOf(feature.sheenEnabled) }
+    var sheenColorHex by remember { mutableStateOf(feature.sheenColorHex) }
     val selectedCats = remember { mutableStateListOf<String>().apply { addAll(feature.defaultCategories.filterNot { it == "Semua" }) } }
     var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -45,7 +49,7 @@ fun FeatureGearCustomizeDialog(
         onDismissRequest = onDismiss,
         title = { Text("Atur Kartu Fitur") },
         content = { padding, _ ->
-            Column(modifier = Modifier.padding(padding).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(padding).heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("1. Nama Fitur", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
@@ -91,10 +95,27 @@ fun FeatureGearCustomizeDialog(
                     if (coverPath != null) TextButton(onClick = { coverPath = null }) { Text("Reset") }
                 }
 
-                Text("5. Teks Status Notifikasi", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("5. Efek Kilau Kartu", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("Ada" to true, "Tidak Ada" to false).forEach { (lbl, valBool) ->
+                        val act = sheenEnabled == valBool
+                        Surface(shape = RoundedCornerShape(10.dp), color = if (act) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, if (act) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline), modifier = Modifier.weight(1f).clickable { sheenEnabled = valBool }) {
+                            Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) { Text(lbl, style = MaterialTheme.typography.labelMedium, fontWeight = if (act) FontWeight.Bold else FontWeight.Normal, color = if (act) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) }
+                        }
+                    }
+                }
+                if (sheenEnabled) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CerolynnPrefsRepository.availableSheenColors.forEach { (_, hexVal) ->
+                            val picked = sheenColorHex == hexVal
+                            Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(hexVal)).border(if (picked) 2.5.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape).clickable { sheenColorHex = hexVal })
+                        }
+                    }
+                }
+                Text("6. Teks Status Notifikasi", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = statusVerb, onValueChange = { statusVerb = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-                Text("6. Kategori Fitur", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("7. Kategori Fitur", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 allCategories.forEach { cat ->
                     val checked = selectedCats.contains(cat)
                     Row(
@@ -115,7 +136,7 @@ fun FeatureGearCustomizeDialog(
             MonoCancelDialogButton(onClick = onDismiss)
             Spacer(modifier = Modifier.width(8.dp))
             Button(onClick = {
-                onSave(feature.copy(title = title.trim().ifBlank { feature.title }, subtitle = subtitle.trim().ifBlank { feature.subtitle }, tagText = selectedTag, defaultCategories = (listOf("Semua") + selectedCats).distinct(), customCoverPath = coverPath, statusVerb = statusVerb.trim().ifBlank { feature.statusVerb }))
+                onSave(feature.copy(title = title.trim().ifBlank { feature.title }, subtitle = subtitle.trim().ifBlank { feature.subtitle }, tagText = selectedTag, defaultCategories = (listOf("Semua") + selectedCats).distinct(), customCoverPath = coverPath, statusVerb = statusVerb.trim().ifBlank { feature.statusVerb }, sheenEnabled = sheenEnabled, sheenColorHex = sheenColorHex))
             }) { Text("Simpan") }
         }
     )

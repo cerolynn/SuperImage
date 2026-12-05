@@ -66,11 +66,20 @@ fun Modifier.cerolynnStaggeredEntrance(index: Int, triggerKey: Any = Unit): Modi
     }
 }
 
-fun Modifier.cerolynnWhiteBeamSheen(autoSweepIntervalMs: Long = 3500L): Modifier = composed {
+fun Modifier.cerolynnWhiteBeamSheen(
+    autoSweepIntervalMs: Long = 3500L,
+    enabled: Boolean = true,
+    sheenColor: Color = Color.White
+): Modifier = if (!enabled) this else composed {
     val beamPos = remember { Animatable(-0.5f) }
-    LaunchedEffect(autoSweepIntervalMs) {
+    var pressPulse by remember { mutableStateOf(0) }
+    LaunchedEffect(autoSweepIntervalMs, pressPulse) {
+        if (pressPulse > 0) {
+            beamPos.snapTo(-0.4f)
+            beamPos.animateTo(1.4f, tween(450, easing = FastOutSlowInEasing))
+        }
         if (autoSweepIntervalMs > 0L) {
-            delay(700L)
+            delay(if (pressPulse > 0) autoSweepIntervalMs else 700L)
             while (true) {
                 beamPos.snapTo(-0.4f)
                 beamPos.animateTo(1.4f, tween(520, easing = FastOutSlowInEasing))
@@ -78,15 +87,24 @@ fun Modifier.cerolynnWhiteBeamSheen(autoSweepIntervalMs: Long = 3500L): Modifier
             }
         }
     }
-    this.clipToBounds().drawWithContent {
-        drawContent()
-        val p = beamPos.value
-        if (p in -0.35f..1.35f) {
-            val w = size.width * 0.24f; val slant = size.height * 0.44f; val x = size.width * p
-            val path = Path().apply { moveTo(x, 0f); lineTo(x + w, 0f); lineTo(x + w - slant, size.height); lineTo(x - slant, size.height); close() }
-            drawPath(path, Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.58f), Color.Transparent), x - slant, x + w))
+    this.clipToBounds()
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    if (ev.changes.any { it.pressed && !it.previousPressed }) pressPulse++
+                }
+            }
         }
-    }
+        .drawWithContent {
+            drawContent()
+            val p = beamPos.value
+            if (p in -0.35f..1.35f) {
+                val w = size.width * 0.24f; val slant = size.height * 0.44f; val x = size.width * p
+                val path = Path().apply { moveTo(x, 0f); lineTo(x + w, 0f); lineTo(x + w - slant, size.height); lineTo(x - slant, size.height); close() }
+                drawPath(path, Brush.horizontalGradient(listOf(Color.Transparent, sheenColor.copy(alpha = 0.62f), Color.Transparent), x - slant, x + w))
+            }
+        }
 }
 
 fun Modifier.cerolynnInteractiveSink(sinkScale: Float = 0.94f, delayBeforeActionMs: Long = 70L, onClick: () -> Unit): Modifier = composed {

@@ -98,7 +98,7 @@ fun GridFeatureSquareCard(feature: FeatureCardItem, frameStyle: String, modifier
         shadowElevation = if (isCyber) 0.dp else 6.dp,
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .cerolynnWhiteBeamSheen(autoSweepIntervalMs = 4600L)
+            .cerolynnWhiteBeamSheen(autoSweepIntervalMs = 4600L, enabled = feature.sheenEnabled, sheenColor = Color(feature.sheenColorHex))
             .cerolynnInteractiveSink(0.94f, 80L, onClick)
     ) {
         Box(modifier = Modifier.background(Brush.verticalGradient(listOf(adaptiveTint.copy(alpha = 0.14f), cardBg, adaptiveTint.copy(alpha = 0.08f))))) {

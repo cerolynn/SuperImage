@@ -25,7 +25,9 @@ data class FeatureCardItem(
     val defaultCategories: List<String>,
     val accentColor: Color,
     val customCoverPath: String? = null,
-    val statusVerb: String = "Mempertajam"
+    val statusVerb: String = "Mempertajam",
+    val sheenEnabled: Boolean = true,
+    val sheenColorHex: Long = 0xFFFFFFFF
 )
 
 data class CerolynnAppSettings(
@@ -53,6 +55,7 @@ object CerolynnPrefsRepository {
     val defaultCategories = listOf("Semua", "Enhancer", "Anime & Ilustrasi", "Foto & Potret", "Vektor & Desain", "Tools")
 
     val availableTags = listOf("Tidak Ada", "HD", "AI", "TOOLS", "PRO", "ANIME")
+    val availableSheenColors = listOf("Putih" to 0xFFFFFFFF, "Cyan" to 0xFF70A5FF, "Emas" to 0xFFFFD166, "Ungu" to 0xFFE0A8FF, "Mint" to 0xFF64E6B8, "Merah" to 0xFFFF6B8B)
 
     val defaultFeatures = listOf(
         FeatureCardItem(
@@ -219,7 +222,9 @@ object CerolynnPrefsRepository {
                 tagText = loadedTag,
                 defaultCategories = cats,
                 customCoverPath = coverPath,
-                statusVerb = itemObj.optString("statusVerb", base.statusVerb).ifBlank { base.statusVerb }
+                statusVerb = itemObj.optString("statusVerb", base.statusVerb).ifBlank { base.statusVerb },
+                sheenEnabled = itemObj.optBoolean("sheenEnabled", true),
+                sheenColorHex = itemObj.optLong("sheenColorHex", 0xFFFFFFFF)
             )
         }
     }
@@ -234,6 +239,8 @@ object CerolynnPrefsRepository {
             put("categories", JSONArray().apply { item.defaultCategories.forEach { put(it) } })
             put("customCoverPath", item.customCoverPath ?: "")
             put("statusVerb", item.statusVerb)
+            put("sheenEnabled", item.sheenEnabled)
+            put("sheenColorHex", item.sheenColorHex)
         }
         root.put(item.id, obj)
         prefs.edit().putString(KEY_FEATURES_OVERRIDE, root.toString()).apply()
