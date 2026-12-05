@@ -1,5 +1,6 @@
 package com.zhenxiang.superimage.home
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,6 +33,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+
+fun isLowRamDevice(context: Context): Boolean {
+    val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+    val info = android.app.ActivityManager.MemoryInfo()
+    am.getMemoryInfo(info)
+    return info.totalMem <= 4_500_000_000L
+}
 
 data class ImageMetaSummary(val width: Int, val height: Int, val sizeText: String, val dominantGlowColor: Color)
 
