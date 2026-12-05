@@ -1,3 +1,4 @@
+import androidx.compose.foundation.Image
 package com.zhenxiang.superimage.home
 
 import android.content.Context

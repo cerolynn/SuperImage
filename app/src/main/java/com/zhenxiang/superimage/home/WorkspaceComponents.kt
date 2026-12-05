@@ -105,7 +105,7 @@ fun LargePreviewWorkspaceView(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 14.dp)
+                .padding(horizontal = 46.dp, vertical = 24.dp)
                 .pointerInput(queue.size, activeIndex) {
                     detectTapGestures { tapOffset ->
                         if (queue.size > 1) {
@@ -148,9 +148,9 @@ fun LargePreviewWorkspaceView(
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
-                            scaleX = 1.07f
-                            scaleY = 1.07f
-                            alpha = 0.72f
+                            scaleX = 1.15f
+                            scaleY = 1.15f
+                            alpha = 0.78f
                         }
                         .blur(26.dp)
                 )

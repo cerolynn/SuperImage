@@ -1,3 +1,4 @@
+import androidx.compose.foundation.Image
 package com.zhenxiang.superimage.settings
 
 import android.app.ActivityManager

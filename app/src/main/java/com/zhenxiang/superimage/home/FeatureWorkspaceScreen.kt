@@ -1,3 +1,4 @@
+import androidx.compose.foundation.Image
 package com.zhenxiang.superimage.home
 
 import androidx.activity.compose.BackHandler
@@ -305,9 +306,7 @@ fun FeatureWorkspaceScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_cerolynn_warning),
-                                    contentDescription = "Peringatan RAM",
+                                Image(painter = painterResource(id = R.drawable.ic_cerolynn_warning), contentDescription = "Peringatan RAM", contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(20.dp)
                                 )
