@@ -1,10 +1,12 @@
 package com.zhenxiang.superimage.home
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -197,26 +199,18 @@ fun FeatureWorkspaceScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("Mendukung banyak gambar sekaligus (Batch)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            } else if (isLargePreview) {
-                LargePreviewWorkspaceView(
-                    queue = queue,
-                    activeIndex = activeIndex,
-                    activeBrain = activeBrain,
-                    defaultAccent = feature.accentColor,
-                    onSelectIndex = { viewModel.selectImageFromQueue(it) },
-                    onRemoveIndex = { viewModel.removeImageFromQueue(it) },
-                    onAddMoreClick = { picker.launch("image/*") }
-                )
             } else {
-                SmallQueueListView(
-                    queue = queue,
-                    activeIndex = activeIndex,
-                    activeBrain = activeBrain,
-                    accentColor = feature.accentColor,
-                    onSelectIndex = { viewModel.selectImageFromQueue(it) },
-                    onRemoveIndex = { viewModel.removeImageFromQueue(it) },
-                    onAddMoreClick = { picker.launch("image/*") }
-                )
+                AnimatedContent(
+                    targetState = isLargePreview,
+                    transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(220), 0.95f)) togetherWith (fadeOut(tween(170)) + scaleOut(tween(170), 0.96f)) },
+                    label = "previewSwitch"
+                ) { large ->
+                    if (large) {
+                        LargePreviewWorkspaceView(queue = queue, activeIndex = activeIndex, activeBrain = activeBrain, defaultAccent = feature.accentColor, onSelectIndex = { viewModel.selectImageFromQueue(it) }, onRemoveIndex = { viewModel.removeImageFromQueue(it) }, onAddMoreClick = { picker.launch("image/*") })
+                    } else {
+                        SmallQueueListView(queue = queue, activeIndex = activeIndex, activeBrain = activeBrain, accentColor = feature.accentColor, onSelectIndex = { viewModel.selectImageFromQueue(it) }, onRemoveIndex = { viewModel.removeImageFromQueue(it) }, onAddMoreClick = { picker.launch("image/*") })
+                    }
+                }
             }
         }
     }

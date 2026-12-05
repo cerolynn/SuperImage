@@ -1,5 +1,6 @@
 package com.zhenxiang.superimage.home
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -235,7 +236,7 @@ private fun AddCategoryDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit
         buttons = {
             MonoCancelDialogButton(onClick = onDismiss)
             Spacer(modifier = Modifier.width(8.dp))
-            Button(onClick = { if (text.isNotBlank()) onConfirm(text) }, enabled = text.isNotBlank()) { Text("Simpan") }
+            Button(onClick = { if (text.isNotBlank()) onConfirm(text) }, enabled = text.isNotBlank(), modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).cerolynnWhiteBeamSheen()) { Text("Simpan") }
         }
     )
 }

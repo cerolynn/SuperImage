@@ -13,6 +13,8 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -174,7 +176,6 @@ private fun SuccessDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // KIRI: Tombol ikon Bagikan saja tanpa teks
                 OutlinedButton(
                     onClick = {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -184,24 +185,23 @@ private fun SuccessDialog(
                         }
                         context.startActivity(Intent.createChooser(shareIntent, "Bagikan Hasil"))
                     },
+                    shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(46.dp)
                 ) {
-                    Image(painter = painterResource(id = R.drawable.ic_cerolynn_share), contentDescription = "Bagikan", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(19.dp).clip(RoundedCornerShape(6.dp)))
+                    Icon(Icons.Default.Share, contentDescription = "Bagikan", modifier = Modifier.size(20.dp))
                 }
-
-                // TENGAH: Tombol Buka
                 Button(
                     onClick = { onOpenOutputImageClicked(IntentUtils.viewImageIntent(progress.outputFileUri)) },
-                    modifier = Modifier.weight(1f).height(46.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).cerolynnWhiteBeamSheen()
                 ) {
                     Text("Buka", fontWeight = FontWeight.Bold)
                 }
-
-                // KANAN: Tombol Tutup
                 OutlinedButton(
                     onClick = onDismissRequest,
-                    modifier = Modifier.height(210.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.height(46.dp)
                 ) {
                     Text("Tutup")
                 }
@@ -344,6 +344,9 @@ private fun queryOutputImageInfo(context: Context, uri: Uri): OutputImageInfo? =
             if (nIdx >= 0) name = c.getString(nIdx) ?: name
             if (sIdx >= 0) sizeBytes = c.getLong(sIdx)
         }
+    }
+    if (sizeBytes <= 0L) {
+        sizeBytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().size.toLong() } ?: 0L }.getOrDefault(0L)
     }
     val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }

@@ -399,7 +399,8 @@ class RealESRGANWorker(
 
     private fun saveOutputImage(bitmap: Bitmap, forcePng: Boolean = false, suffixOverride: String? = null): Uri? {
         val effectiveFormat = if (forcePng) OutputFormat.PNG else outputFormat
-        val suffix = suffixOverride ?: upscalingModel.fileNameSuffix
+        val rawSuffix = suffixOverride ?: upscalingModel.fileNameSuffix
+        val suffix = rawSuffix.replace("_x16", "_4x").replace("x16", "4x")
         val outputFileName = inputImageName.addFileNameSuffix(suffix).replaceFileExtension(effectiveFormat.formatExtension)
         val customFolderName = CerolynnPrefsRepository.getOutputFolderName(applicationContext)
 

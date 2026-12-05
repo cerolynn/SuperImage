@@ -3,8 +3,14 @@ package com.zhenxiang.superimage.home
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -16,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -24,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.zhenxiang.superimage.R
 import com.zhenxiang.superimage.ui.mono.*
@@ -90,7 +96,10 @@ fun GridFeatureSquareCard(feature: FeatureCardItem, frameStyle: String, modifier
         border = if (isCyber) BorderStroke(1.dp, adaptiveTint.copy(alpha = 0.36f)) else null,
         tonalElevation = if (isCyber) 1.dp else 4.dp,
         shadowElevation = if (isCyber) 0.dp else 6.dp,
-        modifier = modifier.clip(RoundedCornerShape(20.dp)).cerolynnInteractiveSink(0.94f, 80L, onClick)
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .cerolynnWhiteBeamSheen(autoSweepIntervalMs = 4600L)
+            .cerolynnInteractiveSink(0.94f, 80L, onClick)
     ) {
         Box(modifier = Modifier.background(Brush.verticalGradient(listOf(adaptiveTint.copy(alpha = 0.14f), cardBg, adaptiveTint.copy(alpha = 0.08f))))) {
             Column(modifier = Modifier.padding(10.dp)) {
@@ -138,17 +147,43 @@ fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, onBannerClick: () ->
             delay(1000L)
         }
     }
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.5.dp, Color(0xFF70A5FF).copy(alpha = 0.55f)), modifier = Modifier.fillMaxWidth().height(146.dp).clip(RoundedCornerShape(22.dp)).cerolynnInteractiveSink(0.96f, 70L, onBannerClick)) {
+
+    val bannerFile = remember(headerConfig.bannerUri) {
+        headerConfig.bannerUri?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() && it.length() <= 500L * 1024L * 1024L }
+    }
+    val isVideoBanner = remember(bannerFile) {
+        if (bannerFile == null) false else runCatching {
+            val hdr = ByteArray(12)
+            val n = bannerFile.inputStream().use { it.read(hdr) }
+            val isMp4 = n >= 8 && hdr[4] == 0x66.toByte() && hdr[5] == 0x74.toByte() && hdr[6] == 0x79.toByte() && hdr[7] == 0x70.toByte()
+            val isMkv = n >= 4 && hdr[0] == 0x1A.toByte() && hdr[1] == 0x45.toByte() && hdr[2] == 0xDF.toByte() && hdr[3] == 0xA3.toByte()
+            val ext = bannerFile.extension.lowercase(Locale.US)
+            isMp4 || isMkv || ext in setOf("mp4", "webm", "mkv", "3gp", "mov")
+        }.getOrDefault(false)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.5.dp, Color(0xFF70A5FF).copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(22.dp))
+            .cerolynnInteractiveSink(0.96f, 70L, onBannerClick)
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (!headerConfig.bannerUri.isNullOrBlank() && File(headerConfig.bannerUri).exists()) {
-                AsyncImage(model = File(headerConfig.bannerUri), contentDescription = "Banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (bannerFile != null && isVideoBanner) {
+                InstantLoopVideoBanner(videoFile = bannerFile, modifier = Modifier.fillMaxSize())
+            } else if (bannerFile != null) {
+                AsyncImage(model = bannerFile, contentDescription = "Banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawRect(Brush.linearGradient(listOf(Color(0xFF0E1626), Color(0xFF1A2942), Color(0xFF0C121D))))
                     drawCircle(Color(0xFF70A5FF).copy(alpha = 0.22f), size.minDimension * 0.65f, Offset(size.width * 0.78f, size.height * 0.35f))
                 }
             }
-            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent, Color.Black.copy(alpha = 0.68f)))))
+            Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Transparent, Color.Black.copy(alpha = 0.66f)))))
             Surface(shape = CircleShape, color = Color(0xAA0A0D12), modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
                 Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF4ADE80)))
@@ -160,6 +195,61 @@ fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, onBannerClick: () ->
                 Surface(shape = CircleShape, color = Color(0xB30A0D12)) { Text(storageText, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = Color(0xFFE2E8F0), modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) }
             }
         }
+    }
+}
+
+@Composable
+private fun InstantLoopVideoBanner(videoFile: File, modifier: Modifier = Modifier) {
+    key(videoFile.absolutePath, videoFile.lastModified()) {
+        var playerRef by remember { mutableStateOf<MediaPlayer?>(null) }
+        DisposableEffect(Unit) {
+            onDispose {
+                runCatching { playerRef?.stop() }
+                runCatching { playerRef?.release() }
+                playerRef = null
+            }
+        }
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
+                TextureView(ctx).apply {
+                    isOpaque = false
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                            runCatching {
+                                val mp = MediaPlayer().apply {
+                                    setDataSource(ctx, Uri.fromFile(videoFile))
+                                    setSurface(Surface(st))
+                                    isLooping = true
+                                    setVolume(0f, 0f)
+                                    setOnVideoSizeChangedListener { _, vw, vh ->
+                                        if (vw > 0 && vh > 0 && width > 0 && height > 0) {
+                                            val sx = width.toFloat() / vw
+                                            val sy = height.toFloat() / vh
+                                            val scale = maxOf(sx, sy)
+                                            val m = Matrix()
+                                            m.setScale(scale / sx, scale / sy, width / 2f, height / 2f)
+                                            setTransform(m)
+                                        }
+                                    }
+                                    setOnPreparedListener { start() }
+                                    prepareAsync()
+                                }
+                                playerRef = mp
+                            }
+                        }
+                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
+                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                            runCatching { playerRef?.stop() }
+                            runCatching { playerRef?.release() }
+                            playerRef = null
+                            return true
+                        }
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                    }
+                }
+            }
+        )
     }
 }
 

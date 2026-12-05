@@ -577,7 +577,7 @@ private fun UiInterfaceSubScreen(
                         Image(painter = painterResource(id = R.drawable.ic_cerolynn_mark), contentDescription = null, modifier = Modifier.size(34.dp))
                     }
                 }
-                OutlinedButton(onClick = { homeLogoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { homeLogoPicker.launch("*/*") }, modifier = Modifier.weight(1f)) {
                     Text("Pilih Foto Logo")
                 }
                 if (headerConfig.customLogoPath != null) {
@@ -604,7 +604,7 @@ private fun UiInterfaceSubScreen(
 
             Text("Banner Bawah Kartu (Live System Reactor)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { bannerPicker.launch("image/*") }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { bannerPicker.launch("*/*") }, modifier = Modifier.weight(1f)) {
                     Text("Ganti Gambar Banner")
                 }
                 if (headerConfig.bannerUri != null) {
@@ -620,7 +620,7 @@ private fun UiInterfaceSubScreen(
                     val iconModel: Any = appSettings.customLauncherIconPath?.takeIf { File(it).exists() }?.let { File(it) } ?: R.drawable.ic_cerolynn_launcher
                     AsyncImage(model = iconModel, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
-                OutlinedButton(onClick = { appIconPicker.launch("image/*") }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { appIconPicker.launch("*/*") }, modifier = Modifier.weight(1f)) {
                     Text("Pilih & Crop Logo Baru")
                 }
                 if (appSettings.customLauncherIconPath != null) {
