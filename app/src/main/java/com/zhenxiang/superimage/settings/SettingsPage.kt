@@ -1,5 +1,6 @@
-import androidx.compose.foundation.Image
 package com.zhenxiang.superimage.settings
+
+import androidx.compose.foundation.Image
 
 import android.app.ActivityManager
 import android.content.Context
@@ -304,11 +305,7 @@ fun SettingsMenuTile(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                painter = painterResource(id = iconRes),
-                contentDescription = title,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+            Image(painter = painterResource(id = iconRes), contentDescription = title, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
             )
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {

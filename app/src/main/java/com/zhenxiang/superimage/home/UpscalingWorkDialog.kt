@@ -1,5 +1,6 @@
-import androidx.compose.foundation.Image
 package com.zhenxiang.superimage.home
+
+import androidx.compose.foundation.Image
 
 import android.content.Context
 import android.content.Intent
@@ -186,17 +187,14 @@ private fun SuccessDialog(
                     contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.size(44.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_cerolynn_share),
-                        contentDescription = "Bagikan",
-                        modifier = Modifier.size(19.dp)
+                    Image(painter = painterResource(id = R.drawable.ic_cerolynn_share), contentDescription = "Bagikan", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(19.dp).clip(RoundedCornerShape(6.dp)))
                     )
                 }
 
                 // TENGAH: Tombol Buka
                 Button(
                     onClick = { onOpenOutputImageClicked(IntentUtils.viewImageIntent(progress.outputFileUri)) },
-                    modifier = Modifier.weight(1f).height(44.dp)
+                    modifier = Modifier.weight(1f).height(210.dp)
                 ) {
                     Text("Buka", fontWeight = FontWeight.Bold)
                 }
@@ -204,7 +202,7 @@ private fun SuccessDialog(
                 // KANAN: Tombol Tutup
                 OutlinedButton(
                     onClick = onDismissRequest,
-                    modifier = Modifier.height(44.dp)
+                    modifier = Modifier.height(210.dp)
                 ) {
                     Text("Tutup")
                 }
@@ -227,7 +225,7 @@ private fun ResultInteractivePreviewBox(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(255.dp)
+            .height(210.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xFF0A0D12))
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
