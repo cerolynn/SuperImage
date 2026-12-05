@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -307,16 +308,14 @@ private fun ResultInteractivePreviewBox(
     }
 }
 
-private fun Modifier.drawWithSplitClip(splitFraction: Float): Modifier = this.then(
-    androidx.compose.ui.draw.drawWithContent {
-        val path = Path().apply {
-            addRect(Rect(0f, 0f, this@drawWithContent.size.width * splitFraction, this@drawWithContent.size.height))
-        }
-        clipPath(path) {
-            this@drawWithContent.drawContent()
-        }
+private fun Modifier.drawWithSplitClip(splitFraction: Float): Modifier = this.drawWithContent {
+    val path = Path().apply {
+        addRect(Rect(0f, 0f, size.width * splitFraction, size.height))
     }
-)
+    clipPath(path) {
+        this@drawWithContent.drawContent()
+    }
+}
 
 @Composable
 private fun FailedDialog(progress: RealESRGANWorker.Progress.Failed, onDismissRequest: () -> Unit, onRetryClicked: () -> Unit) = MonoAlertDialog(

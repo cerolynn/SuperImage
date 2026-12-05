@@ -40,6 +40,7 @@ import com.zhenxiang.superimage.home.*
 import com.zhenxiang.superimage.ui.daynight.DayNightMode
 import com.zhenxiang.superimage.ui.mono.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -492,7 +493,8 @@ private fun UiInterfaceSubScreen(
 
     when (route) {
         "theme" -> {
-            val currentThemeId by viewModel.themeMode.flow.collectAsStateWithLifecycle(initialValue = DayNightMode.AUTO.id)
+            val uiScope = rememberCoroutineScope()
+            val currentThemeId by viewModel.themeMode.state
             listOf(
                 DayNightMode.AUTO to "Mengikuti Perangkat",
                 DayNightMode.DAY to "Mode Terang",
@@ -500,7 +502,7 @@ private fun UiInterfaceSubScreen(
             ).forEach { (mode, label) ->
                 val selected = currentThemeId == mode.id
                 SettingsMenuTile(R.drawable.ic_cerolynn_ui, label, if (selected) "Aktif sekarang" else "Ketuk untuk menerapkan", false) {
-                    viewModel.themeMode.update(mode.id)
+                    uiScope.launch { viewModel.themeMode.setValue(mode.id) }
                 }
             }
         }
