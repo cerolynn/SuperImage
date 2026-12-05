@@ -20,12 +20,26 @@ import com.arkivanov.essenty.lifecycle.ext.collectAsStateWithLifecycle
 import com.zhenxiang.superimage.BuildConfig
 import com.zhenxiang.superimage.R
 import com.zhenxiang.superimage.shared.model.Changelog
-import com.zhenxiang.superimage.shared.model.DataState
 import com.zhenxiang.superimage.ui.mono.MonoAlertDialog
 import com.zhenxiang.superimage.ui.mono.MonoCloseDialogButton
 import com.zhenxiang.superimage.ui.theme.spacing
 import com.zhenxiang.superimage.ui.utils.RowSpacer
 import com.zhenxiang.superimage.work.RealESRGANWorker
+import kotlinx.coroutines.flow.MutableStateFlow
+
+object CerolynnProgressLock {
+    // Dikunci otomatis saat "Jalan di latar belakang" ditekan; hanya terbuka saat diklik dari notifikasi atas
+    val isLockedInBackground = MutableStateFlow(false)
+    val activeStatusVerb = MutableStateFlow("Mempertajam")
+
+    fun lockToBackground() {
+        isLockedInBackground.value = true
+    }
+
+    fun unlockFromNotification() {
+        isLockedInBackground.value = false
+    }
+}
 
 @Composable
 fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel ->
@@ -42,52 +56,53 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
     }
 
     var activeFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
-    val selectedImageState by viewModel.selectedImageFlow.collectAsStateWithLifecycle()
-
-    LaunchedEffect(selectedImageState) {
-        if (selectedImageState is DataState.Success && activeFeature == null) {
-            activeFeature = CerolynnPrefsRepository.hardcodedFeatures.first()
-        }
-    }
 
     val currentFeature = activeFeature
     if (currentFeature == null) {
         FeatureHubScreen(
             navigation = component.navigation,
             onFeatureSelected = { chosenFeature ->
-                viewModel.selectedUpscalingModelFlow.tryEmit(chosenFeature.defaultModel)
+                val defaultBrain = AiBrainRegistry.brainsForFeature(chosenFeature.id).first()
+                defaultBrain.esrganModel?.let { viewModel.selectedUpscalingModelFlow.tryEmit(it) }
+                CerolynnProgressLock.activeStatusVerb.value = chosenFeature.statusVerb
                 activeFeature = chosenFeature
             }
         )
     } else {
-        FeatureWorkspaceScreen(feature = currentFeature, viewModel = viewModel, onBack = { activeFeature = null })
+        FeatureWorkspaceScreen(
+            feature = currentFeature,
+            viewModel = viewModel,
+            onBack = { activeFeature = null }
+        )
     }
 
     val workProgressState by viewModel.workProgressFlow.collectAsStateWithLifecycle()
-    var minimizedToBackground by remember { mutableStateOf(false) }
-
-    // Munculkan lagi otomatis saat status berubah jadi Success / Failed
-    LaunchedEffect(workProgressState?.second) {
-        if (workProgressState?.second !is RealESRGANWorker.Progress.Running) {
-            minimizedToBackground = false
-        }
-    }
+    val lockedInBackground by CerolynnProgressLock.isLockedInBackground.collectAsStateWithLifecycle()
 
     workProgressState?.let {
-        if (!minimizedToBackground) {
+        if (!lockedInBackground) {
             UpscalingWork(
                 inputData = it.first,
                 progress = it.second,
                 onDismissRequest = {
+                    CerolynnProgressLock.unlockFromNotification()
                     viewModel.consumeWorkCompleted()
                     if (it.second is RealESRGANWorker.Progress.Success) {
                         if (viewModel.hasMoreBatchItems()) viewModel.startNextBatchItem()
                         else viewModel.clearSelectedImage()
                     }
                 },
-                onMinimizeToBackground = { minimizedToBackground = true },
-                onCancelClicked = { viewModel.cancelWork() },
-                onRetryClicked = { viewModel.upscale() },
+                onMinimizeToBackground = {
+                    CerolynnProgressLock.lockToBackground()
+                },
+                onCancelClicked = {
+                    CerolynnProgressLock.unlockFromNotification()
+                    viewModel.cancelWork()
+                },
+                onRetryClicked = {
+                    CerolynnProgressLock.unlockFromNotification()
+                    viewModel.upscale()
+                },
                 onOpenOutputImageClicked = { intent -> openOutputImageLauncher.launch(intent) }
             )
         }

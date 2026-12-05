@@ -1,18 +1,15 @@
 package com.zhenxiang.superimage.home
 
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,294 +19,230 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.zhenxiang.realesrgan.UpscalingModel
-import com.zhenxiang.superimage.shared.model.InputImage
 import com.zhenxiang.superimage.ui.mono.cerolynnInteractiveSink
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.zhenxiang.superimage.ui.mono.cerolynnStaggeredEntrance
 import java.io.File
 import java.util.Locale
 
-internal fun formatReadableBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 KB"
-    val kb = bytes / 1024.0
-    val mb = kb / 1024.0
-    return if (mb >= 1.0) String.format(Locale.US, "%.2f MB", mb)
-    else String.format(Locale.US, "%.0f KB", kb)
-}
+data class ImageMetaSummary(
+    val width: Int,
+    val height: Int,
+    val sizeText: String,
+    val dominantGlowColor: Color
+)
 
 @Composable
-internal fun SmallQueueListView(
-    queue: List<InputImage>,
-    activeIndex: Int,
-    model: UpscalingModel,
-    accentColor: Color,
-    onSelectIndex: (Int) -> Unit,
-    onRemoveIndex: (Int) -> Unit,
-    onAddMoreClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        itemsIndexed(queue, key = { _, item -> item.tempFile.absolutePath }) { index, item ->
-            val isSelected = index == activeIndex
-            val fileSizeText = remember(item.tempFile.absolutePath) { formatReadableBytes(item.tempFile.length()) }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (isSelected) accentColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface)
-                    .border(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) accentColor else MaterialTheme.colorScheme.outline,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    .clickable { onSelectIndex(index) }
-                    .padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                QueueThumbnailBox(file = item.tempFile, sizeDp = 50)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.fileName,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = "${item.width}×${item.height} → ${item.width * model.scale}×${item.height * model.scale}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Ukuran: $fileSizeText",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = accentColor
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                // Tombol silang merah tegas & lebih besar
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFEF4444).copy(alpha = 0.20f))
-                        .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.75f), RoundedCornerShape(10.dp))
-                        .cerolynnInteractiveSink(sinkScale = 0.88f, delayBeforeActionMs = 50L) {
-                            onRemoveIndex(index)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Hapus Foto",
-                        tint = Color(0xFFF87171),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+fun rememberImageMetaSummary(file: File, fallbackColor: Color): ImageMetaSummary {
+    return remember(file.absolutePath, file.length()) {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, opts)
+        val w = opts.outWidth.coerceAtLeast(1)
+        val h = opts.outHeight.coerceAtLeast(1)
+        val bytes = file.length()
+        val sizeStr = when {
+            bytes >= 1024 * 1024 -> String.format(Locale.US, "%.2f MB", bytes / (1024f * 1024f))
+            bytes >= 1024 -> "${bytes / 1024} KB"
+            else -> "$bytes B"
         }
-        item {
-            OutlinedButton(
-                onClick = onAddMoreClick,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f))
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Tambah Gambar Lainnya", color = accentColor, fontWeight = FontWeight.SemiBold)
-            }
-        }
+        val glow = runCatching {
+            val sampleOpts = BitmapFactory.Options().apply { inSampleSize = 16 }
+            val bmp = BitmapFactory.decodeFile(file.absolutePath, sampleOpts)
+            if (bmp != null) {
+                val pixel = bmp.getPixel(bmp.width / 2, bmp.height / 2)
+                bmp.recycle()
+                Color(pixel).copy(alpha = 0.85f)
+            } else fallbackColor
+        }.getOrDefault(fallbackColor)
+        ImageMetaSummary(w, h, sizeStr, glow)
     }
 }
 
+fun isLowRamDevice(context: Context): Boolean {
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val info = ActivityManager.MemoryInfo()
+    am.getMemoryInfo(info)
+    return info.totalMem <= 4_500_000_000L
+}
+
 @Composable
-internal fun LargePreviewWorkspaceView(
+fun LargePreviewWorkspaceView(
     queue: List<InputImage>,
     activeIndex: Int,
-    model: UpscalingModel,
+    activeBrain: AiBrainSpec,
     defaultAccent: Color,
     onSelectIndex: (Int) -> Unit,
     onRemoveIndex: (Int) -> Unit,
-    onAddMoreClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onAddMoreClick: () -> Unit
 ) {
     val activeItem = queue.getOrNull(activeIndex) ?: return
-    val stripListState = rememberLazyListState()
+    val meta = rememberImageMetaSummary(activeItem.tempFile, defaultAccent)
+    val aspectRatio = (meta.width.toFloat() / meta.height.toFloat()).coerceIn(0.45f, 2.2f)
 
-    LaunchedEffect(activeIndex) {
-        if (activeIndex in queue.indices) {
-            stripListState.animateScrollToItem(activeIndex)
-        }
-    }
-
-    val previewData by produceState<Pair<ImageBitmap?, Color>>(initialValue = Pair(null, defaultAccent), activeItem.tempFile.absolutePath) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                val bmp = BitmapFactory.decodeFile(activeItem.tempFile.absolutePath, opts)
-                if (bmp != null) {
-                    val glow = CerolynnPrefsRepository.extractGlowColors(bmp).first
-                    Pair(bmp.asImageBitmap(), glow)
-                } else Pair(null, defaultAccent)
-            }.getOrDefault(Pair(null, defaultAccent))
-        }
-    }
-
-    val dynamicGlow = previewData.second
-    var dragAccum by remember { mutableStateOf(0f) }
+    var zoomScale by remember(activeItem.tempFile.absolutePath) { mutableStateOf(1f) }
+    var panOffset by remember(activeItem.tempFile.absolutePath) { mutableStateOf(Offset.Zero) }
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Bingkai pratinjau ukuran TETAP (weight 1f) supaya thumbnail bawah TIDAK ikut naik turun
+        // Area Foto Utama Tanpa Border + Glow Dinamis + Pinch Zoom + Tap Kiri/Kanan
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .pointerInput(activeIndex, queue.size) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { dragAccum = 0f },
-                        onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
-                        onDragEnd = {
-                            if (dragAccum < -65f && activeIndex < queue.lastIndex) {
-                                onSelectIndex(activeIndex + 1)
-                            } else if (dragAccum > 65f && activeIndex > 0) {
-                                onSelectIndex(activeIndex - 1)
+                .padding(horizontal = 24.dp, vertical = 14.dp)
+                .pointerInput(queue.size, activeIndex) {
+                    detectTapGestures { tapOffset ->
+                        if (queue.size > 1) {
+                            if (tapOffset.x < size.width / 2f) {
+                                val prev = if (activeIndex - 1 < 0) queue.lastIndex else activeIndex - 1
+                                onSelectIndex(prev)
+                            } else {
+                                val next = if (activeIndex + 1 >= queue.size) 0 else activeIndex + 1
+                                onSelectIndex(next)
                             }
                         }
-                    )
+                    }
+                }
+                .pointerInput(activeItem.tempFile.absolutePath) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val nextScale = (zoomScale * zoom).coerceIn(1f, 5f)
+                        zoomScale = nextScale
+                        panOffset = if (nextScale > 1.02f) panOffset + pan else Offset.Zero
+                    }
                 },
             contentAlignment = Alignment.Center
         ) {
-            // Pendaran cahaya belakang mengikuti warna foto aktif
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(dynamicGlow.copy(alpha = 0.34f), Color.Transparent),
-                        center = center,
-                        radius = size.minDimension * 0.56f
-                    ),
-                    radius = size.minDimension * 0.56f,
-                    center = center
-                )
-            }
-
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(10.dp)
-                    .shadow(16.dp, RoundedCornerShape(22.dp), ambientColor = dynamicGlow.copy(alpha = 0.5f), spotColor = dynamicGlow.copy(alpha = 0.6f))
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF0E121B))
-                    .border(1.2.dp, dynamicGlow.copy(alpha = 0.55f), RoundedCornerShape(22.dp)),
+                    .fillMaxWidth()
+                    .aspectRatio(aspectRatio, matchHeightConstraintsFirst = true)
+                    .graphicsLayer {
+                        scaleX = zoomScale
+                        scaleY = zoomScale
+                        translationX = panOffset.x
+                        translationY = panOffset.y
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                val bmp = previewData.first
-                if (bmp != null) {
-                    Image(
-                        bitmap = bmp,
-                        contentDescription = activeItem.fileName,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(8.dp)
-                    )
-                } else {
-                    CircularProgressIndicator(color = dynamicGlow, modifier = Modifier.size(30.dp))
-                }
+                // Pendaran glow langsung dari balik foto tanpa kotak border
+                AsyncImage(
+                    model = activeItem.tempFile,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = 1.07f
+                            scaleY = 1.07f
+                            alpha = 0.72f
+                        }
+                        .blur(26.dp)
+                )
+
+                AsyncImage(
+                    model = activeItem.tempFile,
+                    contentDescription = activeItem.fileName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(16.dp))
+                )
             }
+        }
+
+        // Info Resolusi Asli -> Hasil
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            Text(
+                text = "Resolusi asli: ${meta.width} × ${meta.height} • ${meta.sizeText}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            val resultText = if (activeBrain.engineType == AiEngineType.BG_REMOVER_LOCAL) {
+                "Output: ${meta.width} × ${meta.height} • PNG Transparan"
+            } else {
+                "Resolusi hasil: ${meta.width * activeBrain.scale} × ${meta.height * activeBrain.scale}"
+            }
+            Text(
+                text = resultText,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Info resolusi & ukuran file MB tetap rapi di bawah kotak utama
-        val sizeStr = remember(activeItem.tempFile.absolutePath) { formatReadableBytes(activeItem.tempFile.length()) }
-        Text(
-            text = "Resolusi asli: ${activeItem.width} × ${activeItem.height}  •  $sizeStr",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "Resolusi hasil: ${activeItem.width * model.scale} × ${activeItem.height * model.scale}",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Strip thumbnail bawah yang STAY diam & bisa digeser jari seperti galeri kamera
+        // Strip Thumbnail Bawah (Tetap stabil & bisa geser banyak foto)
         LazyRow(
-            state = stripListState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            itemsIndexed(queue, key = { _, item -> item.tempFile.absolutePath }) { idx, item ->
-                val selected = idx == activeIndex
-                Box(modifier = Modifier.size(58.dp)) {
-                    Box(
+            itemsIndexed(queue) { index, item ->
+                val isSelected = index == activeIndex
+                Box(modifier = Modifier.size(54.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) meta.dominantGlowColor else MaterialTheme.colorScheme.outline
+                        ),
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) dynamicGlow else MaterialTheme.colorScheme.outline,
-                                shape = RoundedCornerShape(14.dp)
-                            )
-                            .clickable { onSelectIndex(idx) }
+                            .cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 40L) {
+                                onSelectIndex(index)
+                            }
                     ) {
-                        QueueThumbnailBox(file = item.tempFile, sizeDp = 58)
+                        AsyncImage(
+                            model = item.tempFile,
+                            contentDescription = item.fileName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
-                    // Tombol hapus kecil merah di pojok kanan atas thumbnail
-                    Box(
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xCC111318),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFEF4444))
-                            .clickable { onRemoveIndex(idx) },
-                        contentAlignment = Alignment.Center
+                            .offset(x = 4.dp, y = (-4).dp)
+                            .size(18.dp)
+                            .clickable { onRemoveIndex(index) }
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Hapus", tint = Color.White, modifier = Modifier.size(12.dp))
+                        Icon(Icons.Default.Close, contentDescription = "Hapus", tint = Color.White, modifier = Modifier.padding(3.dp))
                     }
                 }
             }
             item {
-                Box(
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .size(54.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
-                        .cerolynnInteractiveSink(sinkScale = 0.9f, delayBeforeActionMs = 50L, onClick = onAddMoreClick),
-                    contentAlignment = Alignment.Center
+                        .cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 45L, onClick = onAddMoreClick)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Tambah", tint = MaterialTheme.colorScheme.onSurface)
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Add, contentDescription = "Tambah Foto", tint = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
         }
@@ -317,21 +250,64 @@ internal fun LargePreviewWorkspaceView(
 }
 
 @Composable
-internal fun QueueThumbnailBox(file: File, sizeDp: Int) {
-    val thumb by produceState<ImageBitmap?>(initialValue = null, file.absolutePath) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
-            }.getOrNull()
-        }
-    }
-    Box(
-        modifier = Modifier.size(sizeDp.dp).background(Color(0xFF131824)),
-        contentAlignment = Alignment.Center
+fun SmallQueueListView(
+    queue: List<InputImage>,
+    activeIndex: Int,
+    activeBrain: AiBrainSpec,
+    accentColor: Color,
+    onSelectIndex: (Int) -> Unit,
+    onRemoveIndex: (Int) -> Unit,
+    onAddMoreClick: () -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (thumb != null) {
-            Image(bitmap = thumb!!, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        itemsIndexed(queue) { index, item ->
+            val meta = rememberImageMetaSummary(item.tempFile, accentColor)
+            val isSelected = index == activeIndex
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) accentColor else MaterialTheme.colorScheme.outline
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .cerolynnStaggeredEntrance(index = index)
+                    .cerolynnInteractiveSink(sinkScale = 0.96f, delayBeforeActionMs = 50L) { onSelectIndex(index) }
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AsyncImage(
+                        model = item.tempFile,
+                        contentDescription = item.fileName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(item.fileName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Asli: ${meta.width} × ${meta.height} • ${meta.sizeText}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val outText = if (activeBrain.engineType == AiEngineType.BG_REMOVER_LOCAL) "PNG Transparan" else "${meta.width * activeBrain.scale} × ${meta.height * activeBrain.scale}"
+                        Text("Hasil: $outText", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = accentColor)
+                    }
+                    IconButton(onClick = { onRemoveIndex(index) }) {
+                        Icon(Icons.Default.Close, contentDescription = "Hapus", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedButton(onClick = onAddMoreClick, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Tambah Gambar Lain")
+            }
         }
     }
 }

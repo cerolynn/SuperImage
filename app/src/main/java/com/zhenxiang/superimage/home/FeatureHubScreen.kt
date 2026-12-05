@@ -20,10 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.arkivanov.decompose.router.stack.StackNavigation
 import com.arkivanov.decompose.router.stack.push
 import com.zhenxiang.superimage.navigation.RootComponent
-import com.zhenxiang.superimage.ui.mono.CerolynnTransitionController
-import com.zhenxiang.superimage.ui.mono.MonoAlertDialog
-import com.zhenxiang.superimage.ui.mono.MonoCancelDialogButton
-import com.zhenxiang.superimage.ui.mono.cerolynnInteractiveSink
+import com.zhenxiang.superimage.ui.mono.*
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,16 +30,19 @@ fun FeatureHubScreen(
     onFeatureSelected: (FeatureCardItem) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var headerConfig by remember { mutableStateOf(CerolynnPrefsRepository.loadHomeHeaderConfig(context)) }
+    var appSettings by remember { mutableStateOf(CerolynnPrefsRepository.loadAppSettings(context)) }
     var categories by remember { mutableStateOf(CerolynnPrefsRepository.loadCategories(context)) }
     var selectedCategory by remember { mutableStateOf("Semua") }
     var features by remember { mutableStateOf(CerolynnPrefsRepository.loadFeatures(context)) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var editingFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
+    var refreshTrigger by remember { mutableStateOf(0) }
 
-    // Muat ulang konfigurasi beranda tiap kali kembali dari Settings
     LaunchedEffect(Unit) {
         headerConfig = CerolynnPrefsRepository.loadHomeHeaderConfig(context)
+        appSettings = CerolynnPrefsRepository.loadAppSettings(context)
         features = CerolynnPrefsRepository.loadFeatures(context)
     }
 
@@ -50,25 +50,36 @@ fun FeatureHubScreen(
         if (selectedCategory == "Semua") features
         else features.filter { it.defaultCategories.contains(selectedCategory) }
     }
-    val pairedRows = remember(filteredFeatures) { filteredFeatures.chunked(2) }
+    val columns = headerConfig.gridColumns.coerceIn(2, 5)
+    val pairedRows = remember(filteredFeatures, columns) { filteredFeatures.chunked(columns) }
     val listState = rememberLazyListState()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            CerolynnHubTopBar(
-                headerConfig = headerConfig,
-                onSettingsClick = {
-                    CerolynnTransitionController.triggerBlurTransition()
-                    navigation.push(RootComponent.Config.Settings)
-                }
-            )
+            Box(modifier = Modifier.cerolynnStaggeredEntrance(index = 0, triggerKey = refreshTrigger)) {
+                CerolynnHubTopBar(
+                    headerConfig = headerConfig,
+                    onRefreshClick = {
+                        refreshTrigger++
+                        CerolynnTransitionController.triggerBlurTransition()
+                    },
+                    onSettingsClick = {
+                        CerolynnTransitionController.runTransition(scope) {
+                            navigation.push(RootComponent.Config.Settings)
+                        }
+                    }
+                )
+            }
         },
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .cerolynnStaggeredEntrance(index = 1, triggerKey = refreshTrigger),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -83,7 +94,7 @@ fun FeatureHubScreen(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 60L) {
+                        modifier = Modifier.cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 50L) {
                             showAddCategoryDialog = true
                         }
                     ) {
@@ -99,21 +110,23 @@ fun FeatureHubScreen(
                 }
             }
 
-            if (pairedRows.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Belum ada fitur di kategori \"$selectedCategory\". Ketuk ikon gerigi di pojok kanan atas kartu fitur untuk mengaturnya.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (pairedRows.isEmpty()) {
+                    item {
+                        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Belum ada fitur di kategori \"$selectedCategory\". Ketuk ikon gerigi di pojok kanan atas kartu fitur untuk mengaturnya.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
                     itemsIndexed(pairedRows) { rowIndex, rowItems ->
                         val bookCurveFactor by remember {
                             derivedStateOf {
@@ -132,24 +145,45 @@ fun FeatureHubScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .cerolynnStaggeredEntrance(index = rowIndex + 2, triggerKey = "$selectedCategory-$refreshTrigger")
                                 .graphicsLayer { scaleX = curveScale; scaleY = curveScale },
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             rowItems.forEach { feature ->
                                 GridFeatureSquareCard(
                                     feature = feature,
+                                    frameStyle = appSettings.frameStyle,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
-                                        CerolynnTransitionController.triggerBlurTransition()
-                                        onFeatureSelected(feature)
+                                        CerolynnTransitionController.runTransition(scope) {
+                                            onFeatureSelected(feature)
+                                        }
                                     },
                                     onOpenGearSettings = { editingFeature = feature }
                                 )
                             }
-                            if (rowItems.size == 1) {
+                            repeat(columns - rowItems.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
+                    }
+                }
+
+                // Banner Live System Reactor di paling bawah daftar kartu
+                item {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .cerolynnStaggeredEntrance(index = pairedRows.size + 2, triggerKey = refreshTrigger)
+                    ) {
+                        LiveSystemReactorBanner(
+                            headerConfig = headerConfig,
+                            onBannerClick = {
+                                CerolynnTransitionController.runTransition(scope) {
+                                    navigation.push(RootComponent.Config.Settings)
+                                }
+                            }
+                        )
                     }
                 }
             }

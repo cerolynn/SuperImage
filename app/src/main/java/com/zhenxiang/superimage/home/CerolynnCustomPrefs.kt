@@ -1,210 +1,280 @@
 package com.zhenxiang.superimage.home
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import com.zhenxiang.realesrgan.UpscalingModel
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
-enum class BeforeAfterStyle(val id: String, val label: String) {
-    AI_ON_OFF("ai_on_off", "Before / After AI On-Off"),
-    SPLIT_COMPARE("split", "Belah Tengah Sebelum | Sesudah"),
-    GLOW_FOCUS("glow", "Fokus Cahaya HD");
-
-    companion object {
-        fun fromId(id: String?): BeforeAfterStyle = values().firstOrNull { it.id == id } ?: SPLIT_COMPARE
-    }
-}
+data class HomeHeaderConfig(
+    val title: String = "Cerolynn AI",
+    val subtitle: String = "Hello My creator, feels free to use my facility without limit",
+    val customLogoPath: String? = null,
+    val gridColumns: Int = 2,
+    val bannerUri: String? = null,
+    val bannerIsVideo: Boolean = false
+)
 
 data class FeatureCardItem(
     val id: String,
     val title: String,
     val subtitle: String,
-    val badge: String,
-    val accentColor: Color,
-    val secondaryGlow: Color,
-    val defaultModel: UpscalingModel,
-    val previewStyle: PreviewStyle,
+    val tagText: String,
     val defaultCategories: List<String>,
-    val customImagePath: String? = null,
-    val beforeAfterStyle: BeforeAfterStyle = BeforeAfterStyle.SPLIT_COMPARE
+    val accentColor: Color,
+    val customCoverPath: String? = null,
+    val statusVerb: String = "Mempertajam"
 )
 
-enum class PreviewStyle { ANIME, PHOTO, PORTRAIT, VECTOR }
-
-data class HomeHeaderConfig(
-    val appTitle: String = "Cerolynn AI",
-    val appSubtitle: String = "Creative & Offline AI Studio",
-    val customLogoPath: String? = null
+data class CerolynnAppSettings(
+    val accentPreset: String = "Default Cyan",
+    val frameStyle: String = "Cyber Border",
+    val blurStrength: Float = 0.75f,
+    val entranceAnimEnabled: Boolean = true,
+    val speedPreset: Int = 0, // 0 = Rendah (Aman RAM 4GB), 1 = Sedang, 2 = Cepat
+    val touchSoundMode: String = "Off",
+    val touchSoundUri: String? = null,
+    val touchAnimTemplate: String = "Off",
+    val touchAnimUri: String? = null,
+    val launcherIconMode: String = "Default",
+    val customLauncherIconPath: String? = null
 )
 
 object CerolynnPrefsRepository {
-    private const val PREF_NAME = "cerolynn_custom_v2_prefs"
-    private const val KEY_CUSTOM_CATEGORIES = "custom_categories"
-    private const val KEY_FEATURE_OVERRIDES = "feature_overrides_json"
-    private const val KEY_HOME_TITLE = "home_title"
-    private const val KEY_HOME_SUBTITLE = "home_subtitle"
-    private const val KEY_HOME_LOGO_PATH = "home_logo_path"
+    private const val PREFS_NAME = "cerolynn_custom_ui_prefs"
+    private const val KEY_HOME_HEADER = "home_header_json"
+    private const val KEY_CATEGORIES = "categories_json"
+    private const val KEY_FEATURES_OVERRIDE = "features_override_json"
     private const val KEY_OUTPUT_FOLDER = "output_folder_name"
+    private const val KEY_APP_SETTINGS = "app_settings_json"
 
-    const val MAX_IMAGE_BYTES = 100L * 1024L * 1024L
-    const val DEFAULT_OUTPUT_FOLDER = "Cerolynn AI"
+    val defaultCategories = listOf("Semua", "Enhancer", "Anime & Ilustrasi", "Foto & Potret", "Vektor & Desain", "Tools")
 
-    val defaultCategories = listOf("Semua", "Enhancer", "Anime & Ilustrasi", "Foto & Potret", "Vektor & Desain")
+    val availableTags = listOf("Tidak Ada", "HD", "AI", "TOOLS", "PRO", "ANIME")
 
-    val hardcodedFeatures = listOf(
-        FeatureCardItem("anime_hd", "Anime & Ilustrasi", "Pertajam line-art, karakter anime & stiker 4x–16x tanpa pecah.", "Anime 4x", Color(0xFF7AA2F7), Color(0xFFBB9AF7), UpscalingModel.X4_PLUS_ANIME, PreviewStyle.ANIME, listOf("Enhancer", "Anime & Ilustrasi")),
-        FeatureCardItem("photo_hd", "Peningkatan Foto", "Jernihkan foto buram & wallpaper menjadi resolusi tinggi tajam.", "Realis HD", Color(0xFF38BDF8), Color(0xFF818CF8), UpscalingModel.X4_PLUS, PreviewStyle.PHOTO, listOf("Enhancer", "Foto & Potret")),
-        FeatureCardItem("portrait_restore", "Sempurnakan Potret", "Pulihkan detail wajah dan tekstur alami foto potret.", "Potret Pro", Color(0xFFF472B6), Color(0xFFC084FC), UpscalingModel.X2_PLUS, PreviewStyle.PORTRAIT, listOf("Enhancer", "Foto & Potret")),
-        FeatureCardItem("vector_hd", "Vektor & Logo HD", "Perhalus tepi logo & tipografi datar sebelum di-trace vektor.", "Logo Bersih", Color(0xFF34D399), Color(0xFF60A5FA), UpscalingModel.X4_PLUS_ANIME, PreviewStyle.VECTOR, listOf("Enhancer", "Vektor & Desain"))
+    val defaultFeatures = listOf(
+        FeatureCardItem(
+            id = "anime_hd",
+            title = "Anime & Ilustrasi",
+            subtitle = "Pertajam line-art, karakter anime & stiker 4× tanpa pecah.",
+            tagText = "ANIME",
+            defaultCategories = listOf("Semua", "Enhancer", "Anime & Ilustrasi"),
+            accentColor = Color(0xFF70A5FF),
+            statusVerb = "Mempertajam"
+        ),
+        FeatureCardItem(
+            id = "photo_hd",
+            title = "Realistic & Portrait",
+            subtitle = "Pulihkan detail foto nyata & wajah (tumpuk otak Realis 4× & Potret 2×).",
+            tagText = "HD",
+            defaultCategories = listOf("Semua", "Enhancer", "Foto & Potret"),
+            accentColor = Color(0xFFE0A8FF),
+            statusVerb = "Memulihkan detail"
+        ),
+        FeatureCardItem(
+            id = "vector_hd",
+            title = "Vektor & Logo HD",
+            subtitle = "Perhalus tepi logo & tipografi datar sebelum di-trace vektor.",
+            tagText = "TOOLS",
+            defaultCategories = listOf("Semua", "Vektor & Desain"),
+            accentColor = Color(0xFF64E6B8),
+            statusVerb = "Menghaluskan vektor"
+        ),
+        FeatureCardItem(
+            id = "bg_remover",
+            title = "AI Background Remover",
+            subtitle = "Hapus latar belakang foto otomatis 100% offline jadi PNG transparan.",
+            tagText = "AI",
+            defaultCategories = listOf("Semua", "Tools", "Vektor & Desain"),
+            accentColor = Color(0xFFFFB86C),
+            statusVerb = "Menghapus latar"
+        )
     )
 
     fun getOutputFolderName(context: Context): String {
-        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_OUTPUT_FOLDER, DEFAULT_OUTPUT_FOLDER)?.trim()
-        return if (raw.isNullOrEmpty()) DEFAULT_OUTPUT_FOLDER else raw
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_OUTPUT_FOLDER, "Cerolynn AI")?.trim().orEmpty()
+        return if (raw.isEmpty() || raw.contains("OutputFolderName")) "Cerolynn AI" else raw
     }
 
     fun setOutputFolderName(context: Context, folderName: String) {
-        val clean = folderName.trim().ifEmpty { DEFAULT_OUTPUT_FOLDER }
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putString(KEY_OUTPUT_FOLDER, clean).apply()
+        val clean = folderName.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        val finalName = if (clean.isEmpty()) "Cerolynn AI" else clean
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_OUTPUT_FOLDER, finalName).apply()
+    }
+
+    fun loadAppSettings(context: Context): CerolynnAppSettings {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_APP_SETTINGS, null) ?: return CerolynnAppSettings()
+        return runCatching {
+            val obj = JSONObject(raw)
+            CerolynnAppSettings(
+                accentPreset = obj.optString("accentPreset", "Default Cyan"),
+                frameStyle = obj.optString("frameStyle", "Cyber Border"),
+                blurStrength = obj.optDouble("blurStrength", 0.75).toFloat().coerceIn(0f, 1f),
+                entranceAnimEnabled = obj.optBoolean("entranceAnimEnabled", true),
+                speedPreset = obj.optInt("speedPreset", 0).coerceIn(0, 2),
+                touchSoundMode = obj.optString("touchSoundMode", "Off"),
+                touchSoundUri = obj.optString("touchSoundUri").takeIf { it.isNotBlank() },
+                touchAnimTemplate = obj.optString("touchAnimTemplate", "Off"),
+                touchAnimUri = obj.optString("touchAnimUri").takeIf { it.isNotBlank() },
+                launcherIconMode = obj.optString("launcherIconMode", "Default"),
+                customLauncherIconPath = obj.optString("customLauncherIconPath").takeIf { it.isNotBlank() }
+            )
+        }.getOrDefault(CerolynnAppSettings())
+    }
+
+    fun saveAppSettings(context: Context, s: CerolynnAppSettings) {
+        val obj = JSONObject().apply {
+            put("accentPreset", s.accentPreset)
+            put("frameStyle", s.frameStyle)
+            put("blurStrength", s.blurStrength.toDouble())
+            put("entranceAnimEnabled", s.entranceAnimEnabled)
+            put("speedPreset", s.speedPreset)
+            put("touchSoundMode", s.touchSoundMode)
+            put("touchSoundUri", s.touchSoundUri ?: "")
+            put("touchAnimTemplate", s.touchAnimTemplate)
+            put("touchAnimUri", s.touchAnimUri ?: "")
+            put("launcherIconMode", s.launcherIconMode)
+            put("customLauncherIconPath", s.customLauncherIconPath ?: "")
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_APP_SETTINGS, obj.toString()).apply()
     }
 
     fun loadHomeHeaderConfig(context: Context): HomeHeaderConfig {
-        val p = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val logoPath = p.getString(KEY_HOME_LOGO_PATH, null)?.takeIf { File(it).exists() }
-        return HomeHeaderConfig(
-            appTitle = p.getString(KEY_HOME_TITLE, "Cerolynn AI") ?: "Cerolynn AI",
-            appSubtitle = p.getString(KEY_HOME_SUBTITLE, "Creative & Offline AI Studio") ?: "Creative & Offline AI Studio",
-            customLogoPath = logoPath
-        )
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_HOME_HEADER, null) ?: return HomeHeaderConfig()
+        return runCatching {
+            val obj = JSONObject(raw)
+            HomeHeaderConfig(
+                title = obj.optString("title", "Cerolynn AI").ifBlank { "Cerolynn AI" },
+                subtitle = obj.optString("subtitle", "Hello My creator, feels free to use my facility without limit"),
+                customLogoPath = obj.optString("customLogoPath").takeIf { it.isNotBlank() && File(it).exists() },
+                gridColumns = obj.optInt("gridColumns", 2).coerceIn(2, 5),
+                bannerUri = obj.optString("bannerUri").takeIf { it.isNotBlank() },
+                bannerIsVideo = obj.optBoolean("bannerIsVideo", false)
+            )
+        }.getOrDefault(HomeHeaderConfig())
     }
 
     fun saveHomeHeaderConfig(context: Context, config: HomeHeaderConfig) {
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
-            .putString(KEY_HOME_TITLE, config.appTitle.trim().ifEmpty { "Cerolynn AI" })
-            .putString(KEY_HOME_SUBTITLE, config.appSubtitle.trim().ifEmpty { "Creative & Offline AI Studio" })
-            .putString(KEY_HOME_LOGO_PATH, config.customLogoPath)
-            .apply()
-    }
-
-    fun resetHomeHeaderConfig(context: Context): HomeHeaderConfig {
-        val old = loadHomeHeaderConfig(context)
-        old.customLogoPath?.let { runCatching { File(it).delete() } }
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
-            .remove(KEY_HOME_TITLE).remove(KEY_HOME_SUBTITLE).remove(KEY_HOME_LOGO_PATH).apply()
-        return HomeHeaderConfig()
+        val obj = JSONObject().apply {
+            put("title", config.title)
+            put("subtitle", config.subtitle)
+            put("customLogoPath", config.customLogoPath ?: "")
+            put("gridColumns", config.gridColumns.coerceIn(2, 5))
+            put("bannerUri", config.bannerUri ?: "")
+            put("bannerIsVideo", config.bannerIsVideo)
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_HOME_HEADER, obj.toString()).apply()
     }
 
     fun loadCategories(context: Context): List<String> {
-        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_CUSTOM_CATEGORIES, null) ?: return defaultCategories
-        return try {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_CATEGORIES, null) ?: return defaultCategories
+        return runCatching {
             val arr = JSONArray(raw)
-            val custom = (0 until arr.length()).map { arr.getString(it) }
-            (defaultCategories + custom).distinct()
-        } catch (_: Exception) { defaultCategories }
+            val list = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.getString(i).trim()
+                if (item.isNotEmpty() && !list.contains(item)) list.add(item)
+            }
+            if (!list.contains("Semua")) list.add(0, "Semua")
+            list
+        }.getOrDefault(defaultCategories)
     }
 
-    fun addCategory(context: Context, name: String): List<String> {
-        val trimmed = name.trim()
-        if (trimmed.isEmpty()) return loadCategories(context)
+    fun addCategory(context: Context, newCategory: String): List<String> {
+        val clean = newCategory.trim()
         val current = loadCategories(context).toMutableList()
-        if (!current.contains(trimmed)) {
-            current.add(trimmed)
-            val customOnly = current.filterNot { defaultCategories.contains(it) }
-            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit().putString(KEY_CUSTOM_CATEGORIES, JSONArray(customOnly).toString()).apply()
+        if (clean.isNotEmpty() && !current.any { it.equals(clean, ignoreCase = true) }) {
+            current.add(clean)
+            val arr = JSONArray().apply { current.forEach { put(it) } }
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putString(KEY_CATEGORIES, arr.toString()).apply()
         }
         return current
     }
 
     fun loadFeatures(context: Context): List<FeatureCardItem> {
-        val raw = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(KEY_FEATURE_OVERRIDES, null) ?: return hardcodedFeatures
-        val rootObj = try { JSONObject(raw) } catch (_: Exception) { return hardcodedFeatures }
-        return hardcodedFeatures.map { base ->
-            val ov = rootObj.optJSONObject(base.id) ?: return@map base
-            val customPath = ov.optString("imagePath", "").takeIf { it.isNotEmpty() && File(it).exists() }
-            val accentInt = if (ov.has("accentColor")) ov.getInt("accentColor") else base.accentColor.toArgb()
-            val secInt = if (ov.has("secondaryGlow")) ov.getInt("secondaryGlow") else base.secondaryGlow.toArgb()
-            val catsArr = ov.optJSONArray("categories")
-            val cats = if (catsArr != null) (0 until catsArr.length()).map { catsArr.getString(it) } else base.defaultCategories
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_FEATURES_OVERRIDE, null) ?: return defaultFeatures
+        val map = runCatching { JSONObject(raw) }.getOrNull() ?: return defaultFeatures
+        return defaultFeatures.map { base ->
+            val itemObj = map.optJSONObject(base.id) ?: return@map base
+            val catsArr = itemObj.optJSONArray("categories")
+            val cats = if (catsArr != null) {
+                (0 until catsArr.length()).map { catsArr.getString(it) }.ifEmpty { base.defaultCategories }
+            } else base.defaultCategories
+            val coverPath = itemObj.optString("customCoverPath").takeIf { it.isNotBlank() && File(it).exists() }
+            val loadedTag = itemObj.optString("tagText", base.tagText)
             base.copy(
-                title = ov.optString("title", base.title).ifEmpty { base.title },
-                subtitle = ov.optString("subtitle", base.subtitle).ifEmpty { base.subtitle },
-                customImagePath = customPath,
-                accentColor = Color(accentInt),
-                secondaryGlow = Color(secInt),
-                beforeAfterStyle = BeforeAfterStyle.fromId(ov.optString("beforeAfterStyle", base.beforeAfterStyle.id)),
-                defaultCategories = cats
+                title = itemObj.optString("title", base.title).ifBlank { base.title },
+                subtitle = itemObj.optString("subtitle", base.subtitle).ifBlank { base.subtitle },
+                tagText = loadedTag,
+                defaultCategories = cats,
+                customCoverPath = coverPath,
+                statusVerb = itemObj.optString("statusVerb", base.statusVerb).ifBlank { base.statusVerb }
             )
         }
     }
 
-    fun saveFeatureOverride(context: Context, updated: FeatureCardItem): List<FeatureCardItem> {
-        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val rootObj = try { JSONObject(prefs.getString(KEY_FEATURE_OVERRIDES, "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
-        val ov = JSONObject().apply {
-            put("title", updated.title)
-            put("subtitle", updated.subtitle)
-            put("imagePath", updated.customImagePath ?: "")
-            put("accentColor", updated.accentColor.toArgb())
-            put("secondaryGlow", updated.secondaryGlow.toArgb())
-            put("beforeAfterStyle", updated.beforeAfterStyle.id)
-            put("categories", JSONArray(updated.defaultCategories))
+    fun saveFeatureOverride(context: Context, item: FeatureCardItem): List<FeatureCardItem> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val root = runCatching { JSONObject(prefs.getString(KEY_FEATURES_OVERRIDE, "{}") ?: "{}") }.getOrDefault(JSONObject())
+        val obj = JSONObject().apply {
+            put("title", item.title)
+            put("subtitle", item.subtitle)
+            put("tagText", item.tagText)
+            put("categories", JSONArray().apply { item.defaultCategories.forEach { put(it) } })
+            put("customCoverPath", item.customCoverPath ?: "")
+            put("statusVerb", item.statusVerb)
         }
-        rootObj.put(updated.id, ov)
-        prefs.edit().putString(KEY_FEATURE_OVERRIDES, rootObj.toString()).apply()
+        root.put(item.id, obj)
+        prefs.edit().putString(KEY_FEATURES_OVERRIDE, root.toString()).apply()
         return loadFeatures(context)
     }
 
     fun resetFeatureToDefault(context: Context, featureId: String): List<FeatureCardItem> {
-        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val rootObj = try { JSONObject(prefs.getString(KEY_FEATURE_OVERRIDES, "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
-        rootObj.optJSONObject(featureId)?.optString("imagePath")?.takeIf { it.isNotEmpty() }?.let { runCatching { File(it).delete() } }
-        rootObj.remove(featureId)
-        prefs.edit().putString(KEY_FEATURE_OVERRIDES, rootObj.toString()).apply()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val root = runCatching { JSONObject(prefs.getString(KEY_FEATURES_OVERRIDE, "{}") ?: "{}") }.getOrDefault(JSONObject())
+        root.remove(featureId)
+        prefs.edit().putString(KEY_FEATURES_OVERRIDE, root.toString()).apply()
         return loadFeatures(context)
     }
 
-    fun checkUriSizeWithinLimit(context: Context, uri: Uri): Boolean {
-        return try {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val idx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                    if (idx >= 0 && !cursor.isNull(idx)) return cursor.getLong(idx) <= MAX_IMAGE_BYTES
+    fun saveCroppedSquareBitmap(context: Context, sourceUri: Uri, fileName: String, maxSizePx: Int = 512): String? {
+        return runCatching {
+            val dir = File(context.filesDir, "cerolynn_covers").apply { mkdirs() }
+            val outFile = File(dir, fileName)
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                val bmp = android.graphics.BitmapFactory.decodeStream(input) ?: return null
+                val side = minOf(bmp.width, bmp.height)
+                val x = (bmp.width - side) / 2
+                val y = (bmp.height - side) / 2
+                val square = android.graphics.Bitmap.createBitmap(bmp, x, y, side, side)
+                val scaled = android.graphics.Bitmap.createScaledBitmap(square, maxSizePx, maxSizePx, true)
+                FileOutputStream(outFile).use { out ->
+                    scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 95, out)
                 }
             }
-            true
-        } catch (_: Exception) { true }
+            outFile.absolutePath
+        }.getOrNull()
     }
 
-    fun extractGlowColors(bitmap: Bitmap): Pair<Color, Color> {
-        val scaled = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
-        var rSum = 0L; var gSum = 0L; var bSum = 0L; var count = 0L
-        var bestSatScore = -1f
-        var vibrantColor = android.graphics.Color.rgb(168, 199, 250)
-        val hsv = FloatArray(3)
-        for (x in 0 until scaled.width) {
-            for (y in 0 until scaled.height) {
-                val px = scaled.getPixel(x, y)
-                if (android.graphics.Color.alpha(px) < 128) continue
-                val r = android.graphics.Color.red(px); val g = android.graphics.Color.green(px); val b = android.graphics.Color.blue(px)
-                rSum += r; gSum += g; bSum += b; count++
-                android.graphics.Color.RGBToHSV(r, g, b, hsv)
-                val score = hsv[1] * 0.7f + (1f - kotlin.math.abs(hsv[2] - 0.65f)) * 0.3f
-                if (score > bestSatScore && hsv[2] > 0.2f) {
-                    bestSatScore = score
-                    hsv[1] = hsv[1].coerceAtLeast(0.55f)
-                    hsv[2] = hsv[2].coerceIn(0.65f, 0.95f)
-                    vibrantColor = android.graphics.Color.HSVToColor(hsv)
-                }
+    fun copyMediaToInternal(context: Context, sourceUri: Uri, fileName: String): String? {
+        return runCatching {
+            val dir = File(context.filesDir, "cerolynn_media").apply { mkdirs() }
+            val outFile = File(dir, fileName)
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                FileOutputStream(outFile).use { output -> input.copyTo(output) }
             }
-        }
-        if (scaled != bitmap) scaled.recycle()
-        val avgColor = if (count > 0) android.graphics.Color.rgb((rSum / count).toInt(), (gSum / count).toInt(), (bSum / count).toInt()) else vibrantColor
-        return Pair(Color(vibrantColor), Color(avgColor))
+            outFile.absolutePath
+        }.getOrNull()
     }
 }
