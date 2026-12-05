@@ -307,7 +307,7 @@ fun FeatureWorkspaceScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Image(painter = painterResource(id = R.drawable.ic_cerolynn_warning), contentDescription = "Peringatan RAM", contentScale = ContentScale.Crop, modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
+                                Image(painter = painterResource(id = R.drawable.ic_cerolynn_warning), contentDescription = "Peringatan RAM", contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)))
                                 Text(
                                     text = if (lowRam) "Perangkat terdeteksi memiliki RAM ≤ 4 GB! Mode Sedang/Cepat memakai memori tinggi dan berisiko membuat HP restart paksa. Disarankan memakai mode Rendah."
                                     else "Mode Cepat memaksimalkan resolusi pemrosesan dan penggunaan RAM.",
