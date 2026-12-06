@@ -1,4 +1,6 @@
 package com.zhenxiang.superimage.settings
+import androidx.compose.animation.core.*
+import androidx.compose.animation.*
 
 import android.app.ActivityManager
 import android.content.Context
@@ -330,8 +332,9 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                                         } else null
                                     }
                                     Box(modifier = Modifier.width(72.dp).height(42.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                        val thumbBmp = vidThumb
                                         when {
-                                            vidThumb != null -> Image(bitmap = vidThumb.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                            thumbBmp != null -> Image(bitmap = thumbBmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                             bannerFile != null -> AsyncImage(model = bannerFile, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                             else -> Image(painter = painterResource(id = R.drawable.ic_cerolynn_none), contentDescription = null, colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant), modifier = Modifier.size(20.dp))
                                         }
@@ -492,7 +495,7 @@ private fun NoneResetIconButton(onClick: () -> Unit) {
 
 @Composable
 private fun SystemInfoSection(context: Context, routeKey: String) {
-    val (totRam, availRam, usedRam, totGb, freeGb, usedGb) = remember(routeKey) {
+    val sysStats = remember(routeKey) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         val tr = mi.totalMem / 1073741824.0
@@ -500,8 +503,10 @@ private fun SystemInfoSection(context: Context, routeKey: String) {
         val stat = StatFs(Environment.getDataDirectory().path)
         val tg = (stat.blockCountLong * stat.blockSizeLong) / 1073741824.0
         val fg = (stat.availableBlocksLong * stat.blockSizeLong) / 1073741824.0
-        listOf(tr, ar, (tr - ar).coerceAtLeast(0.0), tg, fg, (tg - fg).coerceAtLeast(0.0))
+        doubleArrayOf(tr, ar, (tr - ar).coerceAtLeast(0.0), tg, fg, (tg - fg).coerceAtLeast(0.0))
     }
+    val totRam = sysStats[0]; val availRam = sysStats[1]; val usedRam = sysStats[2]
+    val totGb = sysStats[3]; val freeGb = sysStats[4]; val usedGb = sysStats[5]
 
     val batIntent = remember { context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
     val batLevel = batIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
