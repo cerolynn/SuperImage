@@ -31,7 +31,9 @@ import com.zhenxiang.superimage.ui.mono.MonoCloseDialogButton
 import com.zhenxiang.superimage.ui.theme.spacing
 import com.zhenxiang.superimage.ui.utils.RowSpacer
 import com.zhenxiang.superimage.work.RealESRGANWorker
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 object CerolynnProgressLock {
     // Dikunci otomatis saat "Jalan di latar belakang" ditekan; hanya terbuka saat diklik dari notifikasi atas
@@ -69,45 +71,51 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
         if (isWorkingNow) CerolynnAssetCache.onUpscaleStarted(pageContext)
         else CerolynnAssetCache.onUpscaleFinished(pageContext)
     }
+    val navScope = rememberCoroutineScope()
     var activeFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
-
     var lastRenderedFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
+    var isWorkspaceExiting by remember { mutableStateOf(false) }
+    var hubReturnPulse by remember { mutableStateOf(0) }
     if (activeFeature != null) lastRenderedFeature = activeFeature
     val isWorkspaceOpen = activeFeature != null
-    val hubScale by animateFloatAsState(if (isWorkspaceOpen) 0.965f else 1f, tween(210, easing = FastOutSlowInEasing))
-    val hubOffsetY by animateFloatAsState(if (isWorkspaceOpen) -16f else 0f, tween(210, easing = FastOutSlowInEasing))
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = hubScale
-                    scaleY = hubScale
-                    translationY = hubOffsetY.dp.toPx()
-                }
-        ) {
+        if (!isWorkspaceOpen) {
             FeatureHubScreen(
                 navigation = component.navigation,
-                isHubVisible = !isWorkspaceOpen && !isWorkingNow,
+                isHubVisible = !isWorkingNow,
+                externalRefreshPulse = hubReturnPulse,
                 onFeatureSelected = { chosenFeature ->
                     val defaultBrain = AiBrainRegistry.brainsForFeature(chosenFeature.id).first()
                     defaultBrain.esrganModel?.let { viewModel.selectedUpscalingModelFlow.tryEmit(it) }
                     CerolynnProgressLock.activeStatusVerb.value = chosenFeature.statusVerb
+                    isWorkspaceExiting = false
                     activeFeature = chosenFeature
                 }
             )
         }
         AnimatedVisibility(
             visible = isWorkspaceOpen,
-            enter = slideInVertically(animationSpec = tween(230, easing = FastOutSlowInEasing)) { it / 5 } + fadeIn(tween(190)),
-            exit = slideOutVertically(animationSpec = tween(200, easing = FastOutLinearInEasing)) { it / 4 } + fadeOut(tween(170))
+            enter = fadeIn(tween(40)),
+            exit = fadeOut(tween(40))
         ) {
             lastRenderedFeature?.let { targetFeature ->
                 FeatureWorkspaceScreen(
                     feature = targetFeature,
                     viewModel = viewModel,
-                    onBack = { activeFeature = null }
+                    isExiting = isWorkspaceExiting,
+                    onBack = {
+                        if (!isWorkspaceExiting) {
+                            navScope.launch {
+                                isWorkspaceExiting = true
+                                delay(145L)
+                                activeFeature = null
+                                delay(45L)
+                                isWorkspaceExiting = false
+                                hubReturnPulse++
+                            }
+                        }
+                    }
                 )
             }
         }

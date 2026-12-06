@@ -36,6 +36,7 @@ import kotlin.math.abs
 fun FeatureHubScreen(
     navigation: StackNavigation<RootComponent.Config>,
     isHubVisible: Boolean = true,
+    externalRefreshPulse: Int = 0,
     onFeatureSelected: (FeatureCardItem) -> Unit
 ) {
     val context = LocalContext.current
@@ -49,6 +50,8 @@ fun FeatureHubScreen(
     var categoryToDelete by remember { mutableStateOf<String?>(null) }
     var editingFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
     var refreshTrigger by remember { mutableStateOf(0) }
+    val hubExiting = CerolynnTransitionController.isExiting
+    LaunchedEffect(externalRefreshPulse) { if (externalRefreshPulse > 0) refreshTrigger++ }
 
     var wasHubVisible by remember { mutableStateOf(isHubVisible) }
     LaunchedEffect(isHubVisible) {
@@ -77,7 +80,7 @@ fun FeatureHubScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Box(modifier = Modifier.cerolynnStaggeredEntrance(index = 0, triggerKey = refreshTrigger)) {
+            Box(modifier = Modifier.cerolynnStaggeredEntrance(index = 0, triggerKey = refreshTrigger, isExiting = hubExiting)) {
                 CerolynnHubTopBar(
                     headerConfig = headerConfig,
                     onRefreshClick = {
@@ -105,7 +108,7 @@ fun FeatureHubScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp)
-                    .cerolynnStaggeredEntrance(index = 1, triggerKey = refreshTrigger),
+                    .cerolynnStaggeredEntrance(index = 1, triggerKey = refreshTrigger, isExiting = hubExiting),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -175,7 +178,7 @@ fun FeatureHubScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .cerolynnStaggeredEntrance(index = rowIndex + 2, triggerKey = "$selectedCategory-$refreshTrigger")
+                                .cerolynnStaggeredEntrance(index = rowIndex + 2, triggerKey = "$selectedCategory-$refreshTrigger", isExiting = hubExiting)
                                 .graphicsLayer { scaleX = curveScale; scaleY = curveScale },
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
@@ -204,7 +207,7 @@ fun FeatureHubScreen(
                     Box(
                         modifier = Modifier
                             .padding(top = 4.dp)
-                            .cerolynnStaggeredEntrance(index = pairedRows.size + 2, triggerKey = refreshTrigger)
+                            .cerolynnStaggeredEntrance(index = pairedRows.size + 2, triggerKey = refreshTrigger, isExiting = hubExiting)
                     ) {
                         LiveSystemReactorBanner(
                             headerConfig = headerConfig,

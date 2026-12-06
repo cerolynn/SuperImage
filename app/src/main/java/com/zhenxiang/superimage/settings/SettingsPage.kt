@@ -66,7 +66,8 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var screenRoute by remember { mutableStateOf(CerolynnSettingsNavState.route) }
-    fun goTo(next: String) { CerolynnSettingsNavState.route = next; screenRoute = next }
+    var isRouteExiting by remember { mutableStateOf(false) }
+    fun goTo(next: String) { if (!isRouteExiting) scope.launch { isRouteExiting = true; delay(145L); CerolynnSettingsNavState.route = next; screenRoute = next; delay(45L); isRouteExiting = false } }
 
     var headerConfig by remember { mutableStateOf(CerolynnPrefsRepository.loadHomeHeaderConfig(context)) }
     var appSettings by remember { mutableStateOf(CerolynnPrefsRepository.loadAppSettings(context)) }
@@ -114,19 +115,7 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
         val route = screenRoute
-        val routeProg = remember(route) { Animatable(0f) }
-        LaunchedEffect(route) {
-            routeProg.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val p = routeProg.value
-                    translationY = ((1f - p) * 14f).dp.toPx()
-                    alpha = 0.82f + (0.18f * p)
-                }
-        ) {
+        CompositionLocalProvider(LocalCerolynnExiting provides (isRouteExiting || CerolynnTransitionController.isExiting)) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

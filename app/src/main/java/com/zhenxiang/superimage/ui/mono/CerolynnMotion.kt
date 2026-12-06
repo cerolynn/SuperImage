@@ -33,6 +33,7 @@ import kotlinx.coroutines.*
 object CerolynnTransitionController {
     var isExiting by mutableStateOf(false); private set
     var enterPulse by mutableStateOf(0); private set
+    var hasCompletedFirstLaunch by mutableStateOf(false)
     private var busy = false
 
     fun triggerBlurTransition() { enterPulse++ }
@@ -43,9 +44,10 @@ object CerolynnTransitionController {
         scope.launch {
             try {
                 isExiting = true
-                delay(65L)
-                isExiting = false
+                delay(145L)
                 onSwitchScreen()
+                delay(45L)
+                isExiting = false
                 enterPulse++
             } finally {
                 isExiting = false
@@ -57,42 +59,55 @@ object CerolynnTransitionController {
 
 @Composable
 fun CerolynnScreenBlurWrapper(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val exiting = CerolynnTransitionController.isExiting
-    val pulse = CerolynnTransitionController.enterPulse
-    val enterOffset = remember(pulse) { Animatable(if (pulse > 0) 22f else 0f) }
-    LaunchedEffect(pulse) {
-        if (pulse > 0) enterOffset.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 540f))
-    }
-    val exitLift by animateFloatAsState(if (exiting) -20f else 0f, tween(80, easing = FastOutLinearInEasing))
-    val exitAlpha by animateFloatAsState(if (exiting) 0.92f else 1f, tween(80))
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                translationY = (exitLift + enterOffset.value).dp.toPx()
-                alpha = exitAlpha
-            }
-    ) { content() }
+    Box(modifier = modifier.fillMaxSize()) { content() }
 }
 
-fun Modifier.cerolynnStaggeredEntrance(index: Int, triggerKey: Any = Unit): Modifier = composed {
+val LocalCerolynnExiting = compositionLocalOf { false }
+
+fun Modifier.cerolynnStaggeredEntrance(
+    index: Int,
+    triggerKey: Any = Unit,
+    isExiting: Boolean = false
+): Modifier = composed {
     val context = LocalContext.current
     val rev = CerolynnPrefsRepository.settingsRevision
     val animEnabled = remember(rev) { CerolynnPrefsRepository.loadAppSettings(context).entranceAnimEnabled }
     if (!animEnabled) return@composed this
 
-    val progress = remember(triggerKey) { Animatable(0f) }
+    val enterProg = remember(triggerKey) { Animatable(0f) }
+    val exitProg = remember(triggerKey) { Animatable(0f) }
+
     LaunchedEffect(triggerKey) {
-        val stagger = (index.coerceAtMost(7) * 28L)
+        val initialHold = if (!CerolynnTransitionController.hasCompletedFirstLaunch) {
+            CerolynnTransitionController.hasCompletedFirstLaunch = true
+            115L
+        } else 0L
+        val stagger = initialHold + (index.coerceAtMost(8) * 28L)
         if (stagger > 0L) delay(stagger)
-        progress.animateTo(1f, spring(dampingRatio = 0.76f, stiffness = 520f))
+        enterProg.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 490f))
     }
+
+    val effectiveExiting = isExiting || LocalCerolynnExiting.current
+    LaunchedEffect(effectiveExiting) {
+        if (effectiveExiting) {
+            val outStagger = (index.coerceAtMost(8) * 18L)
+            if (outStagger > 0L) delay(outStagger)
+            exitProg.animateTo(1f, tween(120, easing = FastOutLinearInEasing))
+        } else {
+            exitProg.snapTo(0f)
+        }
+    }
+
     this.graphicsLayer {
-        val p = progress.value.coerceIn(0f, 1.08f)
-        alpha = p.coerceIn(0f, 1f)
-        translationY = ((1f - p) * 20f).dp.toPx()
-        val s = 0.965f + (0.035f * p)
-        scaleX = s; scaleY = s
+        val p = enterProg.value.coerceIn(0f, 1.08f)
+        val e = exitProg.value.coerceIn(0f, 1f)
+        val baseAlpha = p.coerceIn(0f, 1f)
+        val baseScale = 0.935f + (0.065f * p)
+        alpha = (baseAlpha * (1f - e)).coerceIn(0f, 1f)
+        val s = baseScale * (1f - (0.11f * e))
+        scaleX = s
+        scaleY = s
+        translationY = ((1f - p) * 24f).dp.toPx()
     }
 }
 

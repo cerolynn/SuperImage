@@ -35,6 +35,7 @@ import com.zhenxiang.superimage.ui.mono.*
 fun FeatureWorkspaceScreen(
     feature: FeatureCardItem,
     viewModel: HomePageComponent.ViewModel,
+    isExiting: Boolean = false,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -70,7 +71,7 @@ fun FeatureWorkspaceScreen(
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
                     .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .cerolynnStaggeredEntrance(index = 0, triggerKey = feature.id),
+                    .cerolynnStaggeredEntrance(index = 0, triggerKey = feature.id, isExiting = isExiting),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = handleBack) {
@@ -109,7 +110,7 @@ fun FeatureWorkspaceScreen(
                     .background(MaterialTheme.colorScheme.background)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                     .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .cerolynnStaggeredEntrance(index = 2, triggerKey = feature.id),
+                    .cerolynnStaggeredEntrance(index = 2, triggerKey = feature.id, isExiting = isExiting),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -177,7 +178,7 @@ fun FeatureWorkspaceScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .cerolynnStaggeredEntrance(index = 1, triggerKey = feature.id),
+                .cerolynnStaggeredEntrance(index = 1, triggerKey = feature.id, isExiting = isExiting),
             contentAlignment = Alignment.Center
         ) {
             if (queue.isEmpty()) {
