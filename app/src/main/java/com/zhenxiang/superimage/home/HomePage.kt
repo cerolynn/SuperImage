@@ -1,4 +1,5 @@
 package com.zhenxiang.superimage.home
+import androidx.compose.foundation.background
 
 import android.Manifest
 import android.content.pm.PackageManager

@@ -1,4 +1,5 @@
 package com.zhenxiang.superimage.ui.mono
+import androidx.compose.foundation.background
 import kotlin.math.sin
 import kotlin.math.cos
 import androidx.compose.ui.platform.LocalHapticFeedback
