@@ -13,6 +13,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,6 +45,7 @@ fun FeatureHubScreen(
     var selectedCategory by remember { mutableStateOf("Semua") }
     var features by remember { mutableStateOf(CerolynnPrefsRepository.loadFeatures(context)) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
+    var categoryToDelete by remember { mutableStateOf<String?>(null) }
     var editingFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
     var refreshTrigger by remember { mutableStateOf(0) }
 
@@ -97,7 +102,11 @@ fun FeatureHubScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items(categories) { category ->
-                    CategoryBubbleChip(label = category, selected = selectedCategory == category) {
+                    CategoryBubbleChip(
+                        label = category,
+                        selected = selectedCategory == category,
+                        onLongClick = if (category != "Semua") { { categoryToDelete = category } } else null
+                    ) {
                         selectedCategory = category
                     }
                 }
@@ -223,11 +232,47 @@ fun FeatureHubScreen(
 
     if (showAddCategoryDialog) {
         AddCategoryDialog(
+            existingCategories = categories.filterNot { it == "Semua" },
             onDismiss = { showAddCategoryDialog = false },
             onConfirm = { newCategory ->
                 categories = CerolynnPrefsRepository.addCategory(context, newCategory)
                 selectedCategory = newCategory.trim()
                 showAddCategoryDialog = false
+            },
+            onDeleteCategory = { targetCat ->
+                categories = CerolynnPrefsRepository.removeCategory(context, targetCat)
+                features = CerolynnPrefsRepository.loadFeatures(context)
+                if (selectedCategory.equals(targetCat, ignoreCase = true)) selectedCategory = "Semua"
+            }
+        )
+    }
+
+    categoryToDelete?.let { targetCat ->
+        MonoAlertDialog(
+            onDismissRequest = { categoryToDelete = null },
+            title = { Text("Hapus Kategori?") },
+            content = { padding, _ ->
+                Column(modifier = Modifier.padding(padding)) {
+                    Text(
+                        "Kategori \"$targetCat\" akan dihapus dari daftar beranda. Kartu fitur di dalamnya tetap aman.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            buttons = {
+                MonoCancelDialogButton(onClick = { categoryToDelete = null })
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        categories = CerolynnPrefsRepository.removeCategory(context, targetCat)
+                        features = CerolynnPrefsRepository.loadFeatures(context)
+                        if (selectedCategory.equals(targetCat, ignoreCase = true)) selectedCategory = "Semua"
+                        categoryToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
+                    modifier = Modifier.clip(CircleShape)
+                ) { Text("Hapus") }
             }
         )
     }
@@ -251,22 +296,52 @@ fun FeatureHubScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddCategoryDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun AddCategoryDialog(
+    existingCategories: List<String>,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+    onDeleteCategory: (String) -> Unit
+) {
     var text by remember { mutableStateOf("") }
     MonoAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tambah Kategori Baru") },
+        title = { Text("Kelola Kategori") },
         content = { padding, _ ->
-            Column(modifier = Modifier.padding(padding)) {
-                Text("Buat gelembung kategori baru untuk mengelompokkan kartu fitur.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(12.dp))
+            Column(modifier = Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+                Text("Buat gelembung kategori baru atau hapus kategori yang tidak terpakai.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, placeholder = { Text("Contoh: Favorit, Klien...") }, modifier = Modifier.fillMaxWidth())
+                if (existingCategories.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text("Kategori Tersimpan (Ketuk ikon sampah untuk hapus)", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        existingCategories.forEach { cat ->
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(cat, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { onDeleteCategory(cat) }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Hapus $cat", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         buttons = {
             MonoCancelDialogButton(onClick = onDismiss)
             Spacer(modifier = Modifier.width(8.dp))
-            Button(onClick = { if (text.isNotBlank()) onConfirm(text) }, enabled = text.isNotBlank(), modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).cerolynnWhiteBeamSheen()) { Text("Simpan") }
+            Button(onClick = { if (text.isNotBlank()) onConfirm(text) }, enabled = text.isNotBlank(), modifier = Modifier.clip(CircleShape).cerolynnWhiteBeamSheen()) { Text("Simpan") }
         }
     )
 }

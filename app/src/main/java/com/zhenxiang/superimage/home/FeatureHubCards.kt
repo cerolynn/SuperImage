@@ -67,12 +67,12 @@ fun CerolynnHubTopBar(headerConfig: HomeHeaderConfig, onRefreshClick: () -> Unit
 }
 
 @Composable
-fun CategoryBubbleChip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun CategoryBubbleChip(label: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     Surface(
         shape = CircleShape,
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-        modifier = Modifier.clip(CircleShape).cerolynnInteractiveSink(0.93f, 45L, onClick)
+        modifier = Modifier.clip(CircleShape).cerolynnInteractiveSink(0.93f, 45L, onLongClick = onLongClick, onClick = onClick)
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
     }
