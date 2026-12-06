@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.arkivanov.decompose.router.stack.pop
-import com.arkivanov.essenty.lifecycle.ext.collectAsStateWithLifecycle
 import com.zhenxiang.superimage.BuildConfig
 import com.zhenxiang.superimage.R
 import com.zhenxiang.superimage.home.*
@@ -134,8 +133,8 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         SettingsNavCard(6, route, R.drawable.ic_cerolynn_none, "Reset Semua Pengaturan", "Kembalikan seluruh tampilan & pengaturan ke awal") { showResetAllDialog = true }
                     }
                     "ui_interface" -> {
-                        val currentThemeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-                        val themeLabel = when (DayNightMode.fromId(currentThemeMode)) { DayNightMode.LIGHT -> "Day (Terang)"; DayNightMode.DARK -> "Night (Gelap)"; else -> "None (Ikuti Perangkat)" }
+                        val currentThemeMode by viewModel.themeMode.state
+                        val themeLabel = when ((DayNightMode.VALUES.find { it.id == currentThemeMode } ?: DayNightMode.AUTO)) { DayNightMode.DAY -> "Day (Terang)"; DayNightMode.NIGHT -> "Night (Gelap)"; else -> "None (Ikuti Perangkat)" }
                         SettingsNavCard(0, route, R.drawable.ic_cerolynn_theme, "Theme", themeLabel) { goTo("theme") }
                         SettingsNavCard(1, route, R.drawable.ic_cerolynn_ui, "Global Style", "${appSettings.accentMode} • ${appSettings.frameStyle}") { goTo("style") }
                         SettingsNavCard(2, route, R.drawable.ic_cerolynn_sound, "Touch Sound", "Aktif: ${appSettings.touchSoundMode}") { goTo("sound") }
@@ -145,12 +144,12 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         SettingsNavCard(6, route, R.drawable.ic_cerolynn_transisi, "Transisi", "Blur ${(appSettings.blurStrength * 100).toInt()}% • Animasi ${if (appSettings.entranceAnimEnabled) "Aktif" else "Mati"}") { goTo("transisi") }
                     }
                     "theme" -> {
-                        val currentThemeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-                        val modes = listOf(Triple(DayNightMode.AUTO, "None (Mengikuti Perangkat)", R.drawable.ic_cerolynn_none), Triple(DayNightMode.LIGHT, "Day (Mode Terang)", R.drawable.ic_cerolynn_day), Triple(DayNightMode.DARK, "Night (Mode Gelap)", R.drawable.ic_cerolynn_night))
+                        val currentThemeMode by viewModel.themeMode.state
+                        val modes = listOf(Triple(DayNightMode.AUTO, "None (Mengikuti Perangkat)", R.drawable.ic_cerolynn_none), Triple(DayNightMode.DAY, "Day (Mode Terang)", R.drawable.ic_cerolynn_day), Triple(DayNightMode.NIGHT, "Night (Mode Gelap)", R.drawable.ic_cerolynn_night))
                         modes.forEachIndexed { idx, (mode, label, iconRes) ->
                             val selected = currentThemeMode == mode.id
                             FullBlockSelectCard(idx, route, iconRes, label, if (selected) "Aktif sekarang" else "Ketuk untuk menerapkan", selected) {
-                                viewModel.themeMode.update(mode.id, scope)
+                                scope.launch { viewModel.themeMode.setValue(mode.id) }
                             }
                         }
                     }
