@@ -228,6 +228,39 @@ object CerolynnPrefsRepository {
         return updated
     }
 
+    fun removeCategory(context: Context, category: String): List<String> {
+        val clean = category.trim()
+        if (clean.isEmpty() || clean.equals("Semua", ignoreCase = true)) return loadCategories(context)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val updated = loadCategories(context).filterNot { it.equals(clean, ignoreCase = true) }.toMutableList()
+        if (!updated.contains("Semua")) updated.add(0, "Semua")
+        cachedCategories = updated
+        prefs.edit().putString(KEY_CATEGORIES, JSONArray().apply { updated.forEach { put(it) } }.toString()).apply()
+
+        val rawFeat = prefs.getString(KEY_FEATURES_OVERRIDE, null)
+        if (!rawFeat.isNullOrBlank()) {
+            runCatching {
+                val map = JSONObject(rawFeat)
+                val keys = map.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val itemObj = map.optJSONObject(k) ?: continue
+                    val arr = itemObj.optJSONArray("categories") ?: continue
+                    val filtered = JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val item = arr.getString(i)
+                        if (!item.equals(clean, ignoreCase = true)) filtered.put(item)
+                    }
+                    if (filtered.length() == 0) filtered.put("Semua")
+                    itemObj.put("categories", filtered)
+                }
+                prefs.edit().putString(KEY_FEATURES_OVERRIDE, map.toString()).apply()
+            }
+        }
+        settingsRevision++
+        return updated
+    }
+
     fun loadFeatures(context: Context): List<FeatureCardItem> {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_FEATURES_OVERRIDE, null) ?: return defaultFeatures
         val map = runCatching { JSONObject(raw) }.getOrNull() ?: return defaultFeatures

@@ -156,3 +156,36 @@ fun Modifier.cerolynnInteractiveSink(
             )
         }
 }
+
+
+fun Modifier.cerolynnCategoryChipSink(
+    sinkScale: Float = 0.93f,
+    delayBeforeActionMs: Long = 45L,
+    onLongClick: (() -> Unit)?,
+    onClick: () -> Unit
+): Modifier = composed {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val scaleAnim = remember { Animatable(1f) }
+    var longPressed by remember { mutableStateOf(false) }
+    this.graphicsLayer { scaleX = scaleAnim.value; scaleY = scaleAnim.value }
+        .pointerInput(onClick, onLongClick) {
+            detectTapGestures(
+                onLongPress = if (onLongClick != null) {
+                    {
+                        longPressed = true
+                        scope.launch { scaleAnim.animateTo(1f, spring(0.6f, 500f)) }
+                        onLongClick()
+                    }
+                } else null,
+                onPress = {
+                    longPressed = false
+                    CerolynnSoundManager.playTap(context)
+                    scope.launch { scaleAnim.animateTo(sinkScale, spring(0.65f, 700f)) }
+                    val released = tryAwaitRelease()
+                    scope.launch { scaleAnim.animateTo(1f, spring(0.6f, 500f)) }
+                    if (released && !longPressed) scope.launch { delay(delayBeforeActionMs); onClick() }
+                }
+            )
+        }
+}
