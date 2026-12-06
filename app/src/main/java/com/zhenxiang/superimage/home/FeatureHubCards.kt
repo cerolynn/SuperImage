@@ -56,10 +56,10 @@ fun CerolynnHubTopBar(headerConfig: HomeHeaderConfig, onRefreshClick: () -> Unit
             Text(headerConfig.subtitle, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onRefreshClick, modifier = Modifier.size(36.dp)) {
-            Image(painter = painterResource(id = R.drawable.ic_cerolynn_reload), contentDescription = "Refresh", contentScale = ContentScale.Crop, modifier = Modifier.size(24.dp).clip(CircleShape))
+            Image(painter = painterResource(id = R.drawable.ic_cerolynn_reload), contentDescription = "Refresh", contentScale = ContentScale.Crop, colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface), modifier = Modifier.size(24.dp).clip(CircleShape))
         }
         IconButton(onClick = onSettingsClick, modifier = Modifier.size(36.dp)) {
-            Image(painter = painterResource(id = R.drawable.ic_cerolynn_setting), contentDescription = "Pengaturan", contentScale = ContentScale.Crop, modifier = Modifier.size(24.dp).clip(CircleShape))
+            Image(painter = painterResource(id = R.drawable.ic_cerolynn_setting), contentDescription = "Pengaturan", contentScale = ContentScale.Crop, colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface), modifier = Modifier.size(24.dp).clip(CircleShape))
         }
     }
 }
@@ -117,7 +117,7 @@ fun GridFeatureSquareCard(feature: FeatureCardItem, frameStyle: String, modifier
                     }
                     Surface(shape = CircleShape, color = Color(0xCC0D1015), modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(28.dp).clip(CircleShape).cerolynnInteractiveSink(0.88f, 50L, onOpenGearSettings)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Image(painter = painterResource(id = R.drawable.ic_cerolynn_setting), contentDescription = "Atur", contentScale = ContentScale.Crop, modifier = Modifier.size(18.dp).clip(CircleShape))
+                            Image(painter = painterResource(id = R.drawable.ic_cerolynn_setting), contentDescription = "Atur", contentScale = ContentScale.Crop, colorFilter = ColorFilter.tint(Color.White), modifier = Modifier.size(18.dp).clip(CircleShape))
                         }
                     }
                 }
@@ -187,7 +187,7 @@ fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, onBannerClick: () ->
             Surface(shape = CircleShape, color = Color(0xAA0A0D12), modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
                 Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF4ADE80)))
-                    Text("ONLINE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 10.sp), color = Color.White)
+                    Text("READY", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp, fontSize = 10.sp), color = Color.White)
                 }
             }
             Row(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {

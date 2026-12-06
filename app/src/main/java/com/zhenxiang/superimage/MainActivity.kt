@@ -6,10 +6,13 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.arkivanov.decompose.defaultComponentContext
+import com.zhenxiang.superimage.home.CerolynnPrefsRepository
 import com.zhenxiang.superimage.home.CerolynnProgressLock
 import com.zhenxiang.superimage.navigation.RootComponent
 import com.zhenxiang.superimage.navigation.RootNavigation
@@ -37,7 +40,13 @@ class MainActivity : AppCompatActivity() {
         val rootComponent = RootComponent(defaultComponentContext())
         setContent {
             ScaffoldDefaults.contentWindowInsets
-            MonoTheme(DayNightMode.fromDelegateNightMode(delegate.localNightMode).lightMode) {
+            val rev = CerolynnPrefsRepository.settingsRevision
+            val appSettings = remember(rev) { CerolynnPrefsRepository.loadAppSettings(this) }
+            val customAccent = if (appSettings.accentMode == "Custom") Color(appSettings.customAccentHex) else null
+            MonoTheme(
+                lightMode = DayNightMode.fromDelegateNightMode(delegate.localNightMode).lightMode,
+                customAccent = customAccent
+            ) {
                 RootNavigation(rootComponent)
             }
         }

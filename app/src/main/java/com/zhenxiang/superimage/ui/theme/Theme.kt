@@ -9,6 +9,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -79,9 +80,14 @@ private val DarkColors = darkColorScheme(
 @Composable
 fun MonoTheme(
     lightMode: Boolean = !isSystemInDarkTheme(),
+    customAccent: androidx.compose.ui.graphics.Color? = null,
     content: @Composable () -> Unit
 ) {
-    val colors = if (lightMode) LightColors else DarkColors
+    val base = if (lightMode) LightColors else DarkColors
+    val colors = if (customAccent != null) {
+        val onAccent = if (customAccent.luminance() > 0.45f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
+        base.copy(primary = customAccent, onPrimary = onAccent, secondary = customAccent, onSecondary = onAccent, tertiary = customAccent, onTertiary = onAccent)
+    } else base
 
     val view = LocalView.current
     val activity = view.context as? Activity
@@ -99,10 +105,5 @@ fun MonoTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colors,
-        shapes = Shapes,
-        content = content,
-        typography = Typography
-    )
+    MaterialTheme(colorScheme = colors, shapes = Shapes, content = content, typography = Typography)
 }
