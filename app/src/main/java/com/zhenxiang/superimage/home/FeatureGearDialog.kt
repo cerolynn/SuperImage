@@ -45,6 +45,9 @@ fun FeatureGearCustomizeDialog(
         if (uri != null) pendingCropUri = uri
     }
 
+    var showDeferredSections by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(70L); showDeferredSections = true }
+
     MonoAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Atur Kartu Fitur") },
@@ -56,7 +59,8 @@ fun FeatureGearCustomizeDialog(
                 Text("2. Deskripsi Singkat", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 OutlinedTextField(value = subtitle, onValueChange = { subtitle = it }, maxLines = 2, modifier = Modifier.fillMaxWidth())
 
-                Text("3. Pilihan Tag Kiri Atas", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                if (showDeferredSections) {
+Text("3. Pilihan Tag Kiri Atas", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CerolynnPrefsRepository.availableTags.chunked(3).forEach { rowTags ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -130,7 +134,9 @@ fun FeatureGearCustomizeDialog(
                 TextButton(onClick = onResetDefault, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text("Reset Semua ke Pengaturan Default", color = MaterialTheme.colorScheme.error)
                 }
-            }
+            
+}
+}
         },
         buttons = {
             MonoCancelDialogButton(onClick = onDismiss)
