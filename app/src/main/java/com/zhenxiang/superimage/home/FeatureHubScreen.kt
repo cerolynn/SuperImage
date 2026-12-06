@@ -30,6 +30,7 @@ import kotlin.math.abs
 @Composable
 fun FeatureHubScreen(
     navigation: StackNavigation<RootComponent.Config>,
+    isHubVisible: Boolean = true,
     onFeatureSelected: (FeatureCardItem) -> Unit
 ) {
     val context = LocalContext.current
@@ -43,9 +44,11 @@ fun FeatureHubScreen(
     var editingFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
     var refreshTrigger by remember { mutableStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    val settingsRev = CerolynnPrefsRepository.settingsRevision
+    LaunchedEffect(settingsRev) {
         headerConfig = CerolynnPrefsRepository.loadHomeHeaderConfig(context)
         appSettings = CerolynnPrefsRepository.loadAppSettings(context)
+        categories = CerolynnPrefsRepository.loadCategories(context)
         features = CerolynnPrefsRepository.loadFeatures(context)
     }
 
@@ -187,6 +190,7 @@ fun FeatureHubScreen(
                     ) {
                         LiveSystemReactorBanner(
                             headerConfig = headerConfig,
+                            isVisible = isHubVisible,
                             onBannerClick = {
                                 val act = headerConfig.bannerClickAction.trim()
                                 when {

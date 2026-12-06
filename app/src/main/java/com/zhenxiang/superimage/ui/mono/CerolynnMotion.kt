@@ -31,7 +31,7 @@ object CerolynnTransitionController {
         scope.launch {
             try {
                 isExiting = true
-                delay(105L)
+                delay(65L)
                 isExiting = false
                 onSwitchScreen()
                 enterPulse++
@@ -49,11 +49,9 @@ fun CerolynnScreenBlurWrapper(modifier: Modifier = Modifier, content: @Composabl
     val rev = CerolynnPrefsRepository.settingsRevision
     val blurStrength = remember(rev) { CerolynnPrefsRepository.loadAppSettings(context).blurStrength }
     val exiting = CerolynnTransitionController.isExiting
-    val exitLift by animateFloatAsState(if (exiting) -22f else 0f, tween(120, easing = FastOutLinearInEasing))
-    val exitAlpha by animateFloatAsState(if (exiting) 0.2f else 1f, tween(120))
-    val blurModifier = if (exiting && blurStrength > 0.03f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Modifier.blur((blurStrength * 14f).dp)
-    } else Modifier
+    val exitLift by animateFloatAsState(if (exiting) -14f else 0f, tween(85, easing = FastOutLinearInEasing))
+    val exitAlpha by animateFloatAsState(if (exiting) 0.88f else 1f, tween(85))
+    val blurModifier = Modifier
     Box(
         modifier = modifier
             .fillMaxSize()

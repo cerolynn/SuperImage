@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,9 +60,10 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
     var activeFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
 
     val currentFeature = activeFeature
-    if (currentFeature == null) {
+    Box(modifier = Modifier.fillMaxSize()) {
         FeatureHubScreen(
             navigation = component.navigation,
+            isHubVisible = currentFeature == null,
             onFeatureSelected = { chosenFeature ->
                 val defaultBrain = AiBrainRegistry.brainsForFeature(chosenFeature.id).first()
                 defaultBrain.esrganModel?.let { viewModel.selectedUpscalingModelFlow.tryEmit(it) }
@@ -68,12 +71,13 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
                 activeFeature = chosenFeature
             }
         )
-    } else {
-        FeatureWorkspaceScreen(
-            feature = currentFeature,
-            viewModel = viewModel,
-            onBack = { activeFeature = null }
-        )
+        if (currentFeature != null) {
+            FeatureWorkspaceScreen(
+                feature = currentFeature,
+                viewModel = viewModel,
+                onBack = { activeFeature = null }
+            )
+        }
     }
 
     val workProgressState by viewModel.workProgressFlow.collectAsStateWithLifecycle()

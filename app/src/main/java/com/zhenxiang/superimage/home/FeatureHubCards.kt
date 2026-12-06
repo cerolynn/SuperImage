@@ -131,7 +131,7 @@ fun GridFeatureSquareCard(feature: FeatureCardItem, frameStyle: String, modifier
 }
 
 @Composable
-fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, onBannerClick: () -> Unit) {
+fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, isVisible: Boolean = true, onBannerClick: () -> Unit) {
     val context = LocalContext.current
     var ramText by remember { mutableStateOf("RAM: -- / -- GB") }
     var storageText by remember { mutableStateOf("Storage: -- / -- GB") }
@@ -174,7 +174,7 @@ fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, onBannerClick: () ->
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (bannerFile != null && isVideoBanner) {
-                InstantLoopVideoBanner(videoFile = bannerFile, modifier = Modifier.fillMaxSize())
+                InstantLoopVideoBanner(videoFile = bannerFile, isVisible = isVisible, modifier = Modifier.fillMaxSize())
             } else if (bannerFile != null) {
                 AsyncImage(model = bannerFile, contentDescription = "Banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
@@ -199,9 +199,16 @@ fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, onBannerClick: () ->
 }
 
 @Composable
-private fun InstantLoopVideoBanner(videoFile: File, modifier: Modifier = Modifier) {
+private fun InstantLoopVideoBanner(videoFile: File, isVisible: Boolean = true, modifier: Modifier = Modifier) {
     key(videoFile.absolutePath, videoFile.lastModified()) {
         var playerRef by remember { mutableStateOf<MediaPlayer?>(null) }
+        LaunchedEffect(playerRef, isVisible) {
+            val mp = playerRef ?: return@LaunchedEffect
+            runCatching {
+                if (isVisible && !mp.isPlaying) mp.start()
+                else if (!isVisible && mp.isPlaying) mp.pause()
+            }
+        }
         DisposableEffect(Unit) {
             onDispose {
                 runCatching { playerRef?.stop() }
