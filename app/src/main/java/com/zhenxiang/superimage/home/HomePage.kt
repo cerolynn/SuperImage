@@ -79,7 +79,7 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
     if (activeFeature != null) lastRenderedFeature = activeFeature
     val isWorkspaceOpen = activeFeature != null
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (!isWorkspaceOpen) {
             FeatureHubScreen(
                 navigation = component.navigation,
@@ -96,8 +96,8 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
         }
         AnimatedVisibility(
             visible = isWorkspaceOpen,
-            enter = fadeIn(tween(40)),
-            exit = fadeOut(tween(40))
+            enter = EnterTransition.None,
+            exit = fadeOut(tween(45))
         ) {
             lastRenderedFeature?.let { targetFeature ->
                 FeatureWorkspaceScreen(

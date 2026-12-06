@@ -216,6 +216,7 @@ fun CerolynnGlobalTouchOverlay(modifier: Modifier = Modifier, content: @Composab
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .pointerInput(appSettings.touchAnimTemplate, appSettings.touchSoundMode, appSettings.touchAnimHaptic) {
                 awaitPointerEventScope {
                     val seenDown = HashSet<Long>()

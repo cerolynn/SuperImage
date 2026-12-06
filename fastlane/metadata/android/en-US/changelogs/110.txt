@@ -1,0 +1,1 @@
+Cerolynn AI v1.2.8 - Fix 1-Frame Gray Flash on Feature Entry
