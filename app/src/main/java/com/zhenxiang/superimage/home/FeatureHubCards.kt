@@ -33,7 +33,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImage
 import com.zhenxiang.superimage.R
 import com.zhenxiang.superimage.ui.mono.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -135,16 +137,20 @@ fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, isVisible: Boolean =
     val context = LocalContext.current
     var ramText by remember { mutableStateOf("RAM: -- / -- GB") }
     var storageText by remember { mutableStateOf("Storage: -- / -- GB") }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-            val mi = ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
-            ramText = String.format(Locale.US, "RAM %.1f/%.1f GB", (mi.totalMem - mi.availMem) / 1073741824.0, mi.totalMem / 1073741824.0)
-            val stat = StatFs(Environment.getDataDirectory().path)
-            val tot = (stat.blockCountLong * stat.blockSizeLong) / 1073741824.0
-            val free = (stat.availableBlocksLong * stat.blockSizeLong) / 1073741824.0
-            storageText = String.format(Locale.US, "Storage %.0f/%.0f GB", tot - free, tot)
-            delay(1000L)
+    LaunchedEffect(isVisible) {
+        while (isVisible) {
+            val (rStr, sStr) = withContext(Dispatchers.IO) {
+                val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                val mi = ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+                val r = String.format(Locale.US, "RAM %.1f/%.1f GB", (mi.totalMem - mi.availMem) / 1073741824.0, mi.totalMem / 1073741824.0)
+                val stat = StatFs(Environment.getDataDirectory().path)
+                val tot = (stat.blockCountLong * stat.blockSizeLong) / 1073741824.0
+                val free = (stat.availableBlocksLong * stat.blockSizeLong) / 1073741824.0
+                r to String.format(Locale.US, "Storage %.0f/%.0f GB", tot - free, tot)
+            }
+            ramText = rStr
+            storageText = sStr
+            delay(1800L)
         }
     }
 

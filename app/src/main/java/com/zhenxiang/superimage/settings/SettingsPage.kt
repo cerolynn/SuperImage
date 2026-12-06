@@ -2,6 +2,8 @@ package com.zhenxiang.superimage.settings
 
 import android.app.ActivityManager
 import android.content.Context
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import android.os.BatteryManager
 import android.content.Intent
 import android.content.IntentFilter
@@ -109,7 +111,14 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
         },
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
-        Crossfade(targetState = screenRoute, animationSpec = tween(220), label = "settingsNav") { route ->
+        AnimatedContent(
+            targetState = screenRoute,
+            transitionSpec = {
+                (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 } + fadeIn(tween(160)))
+                    .togetherWith(slideOutVertically(tween(130, easing = FastOutLinearInEasing)) { -it / 14 } + fadeOut(tween(120)))
+            },
+            label = "settingsNav"
+        ) { route ->
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -313,8 +322,12 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                                 Text("Banner Bawah Kartu (Rasio 16:9)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     val bannerFile = headerConfig.bannerUri?.let { File(it) }?.takeIf { it.exists() }
-                                    val vidThumb = remember(bannerFile?.absolutePath, bannerFile?.lastModified()) {
-                                        if (bannerFile != null && headerConfig.bannerIsVideo) runCatching { val r = MediaMetadataRetriever(); try { r.setDataSource(bannerFile.absolutePath); r.getFrameAtTime(0) } finally { r.release() } }.getOrNull() else null
+                                    val vidThumb by produceState<android.graphics.Bitmap?>(initialValue = null, bannerFile?.absolutePath, bannerFile?.lastModified()) {
+                                        value = if (bannerFile != null && headerConfig.bannerIsVideo) {
+                                            withContext(Dispatchers.IO) {
+                                                runCatching { val r = MediaMetadataRetriever(); try { r.setDataSource(bannerFile.absolutePath); r.getFrameAtTime(0) } finally { r.release() } }.getOrNull()
+                                            }
+                                        } else null
                                     }
                                     Box(modifier = Modifier.width(72.dp).height(42.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                                         when {
@@ -479,16 +492,16 @@ private fun NoneResetIconButton(onClick: () -> Unit) {
 
 @Composable
 private fun SystemInfoSection(context: Context, routeKey: String) {
-    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-    val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-    val totRam = mi.totalMem / 1073741824.0
-    val availRam = mi.availMem / 1073741824.0
-    val usedRam = (totRam - availRam).coerceAtLeast(0.0)
-
-    val stat = StatFs(Environment.getDataDirectory().path)
-    val totGb = (stat.blockCountLong * stat.blockSizeLong) / 1073741824.0
-    val freeGb = (stat.availableBlocksLong * stat.blockSizeLong) / 1073741824.0
-    val usedGb = (totGb - freeGb).coerceAtLeast(0.0)
+    val (totRam, availRam, usedRam, totGb, freeGb, usedGb) = remember(routeKey) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val tr = mi.totalMem / 1073741824.0
+        val ar = mi.availMem / 1073741824.0
+        val stat = StatFs(Environment.getDataDirectory().path)
+        val tg = (stat.blockCountLong * stat.blockSizeLong) / 1073741824.0
+        val fg = (stat.availableBlocksLong * stat.blockSizeLong) / 1073741824.0
+        listOf(tr, ar, (tr - ar).coerceAtLeast(0.0), tg, fg, (tg - fg).coerceAtLeast(0.0))
+    }
 
     val batIntent = remember { context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
     val batLevel = batIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1

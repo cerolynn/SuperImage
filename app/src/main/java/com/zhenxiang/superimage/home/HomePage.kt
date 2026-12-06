@@ -14,6 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.*
+import androidx.compose.animation.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogProperties
@@ -59,24 +63,45 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
 
     var activeFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
 
-    val currentFeature = activeFeature
+    var lastRenderedFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
+    if (activeFeature != null) lastRenderedFeature = activeFeature
+    val isWorkspaceOpen = activeFeature != null
+    val hubScale by animateFloatAsState(if (isWorkspaceOpen) 0.965f else 1f, tween(210, easing = FastOutSlowInEasing))
+    val hubOffsetY by animateFloatAsState(if (isWorkspaceOpen) -16f else 0f, tween(210, easing = FastOutSlowInEasing))
+
     Box(modifier = Modifier.fillMaxSize()) {
-        FeatureHubScreen(
-            navigation = component.navigation,
-            isHubVisible = currentFeature == null,
-            onFeatureSelected = { chosenFeature ->
-                val defaultBrain = AiBrainRegistry.brainsForFeature(chosenFeature.id).first()
-                defaultBrain.esrganModel?.let { viewModel.selectedUpscalingModelFlow.tryEmit(it) }
-                CerolynnProgressLock.activeStatusVerb.value = chosenFeature.statusVerb
-                activeFeature = chosenFeature
-            }
-        )
-        if (currentFeature != null) {
-            FeatureWorkspaceScreen(
-                feature = currentFeature,
-                viewModel = viewModel,
-                onBack = { activeFeature = null }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = hubScale
+                    scaleY = hubScale
+                    translationY = hubOffsetY.dp.toPx()
+                }
+        ) {
+            FeatureHubScreen(
+                navigation = component.navigation,
+                isHubVisible = !isWorkspaceOpen,
+                onFeatureSelected = { chosenFeature ->
+                    val defaultBrain = AiBrainRegistry.brainsForFeature(chosenFeature.id).first()
+                    defaultBrain.esrganModel?.let { viewModel.selectedUpscalingModelFlow.tryEmit(it) }
+                    CerolynnProgressLock.activeStatusVerb.value = chosenFeature.statusVerb
+                    activeFeature = chosenFeature
+                }
             )
+        }
+        AnimatedVisibility(
+            visible = isWorkspaceOpen,
+            enter = slideInVertically(animationSpec = tween(230, easing = FastOutSlowInEasing)) { it / 5 } + fadeIn(tween(190)),
+            exit = slideOutVertically(animationSpec = tween(200, easing = FastOutLinearInEasing)) { it / 4 } + fadeOut(tween(170))
+        ) {
+            lastRenderedFeature?.let { targetFeature ->
+                FeatureWorkspaceScreen(
+                    feature = targetFeature,
+                    viewModel = viewModel,
+                    onBack = { activeFeature = null }
+                )
+            }
         }
     }
 

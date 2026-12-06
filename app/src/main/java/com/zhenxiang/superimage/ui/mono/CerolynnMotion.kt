@@ -45,18 +45,21 @@ object CerolynnTransitionController {
 
 @Composable
 fun CerolynnScreenBlurWrapper(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val rev = CerolynnPrefsRepository.settingsRevision
-    val blurStrength = remember(rev) { CerolynnPrefsRepository.loadAppSettings(context).blurStrength }
     val exiting = CerolynnTransitionController.isExiting
-    val exitLift by animateFloatAsState(if (exiting) -14f else 0f, tween(85, easing = FastOutLinearInEasing))
-    val exitAlpha by animateFloatAsState(if (exiting) 0.88f else 1f, tween(85))
-    val blurModifier = Modifier
+    val pulse = CerolynnTransitionController.enterPulse
+    val enterOffset = remember(pulse) { Animatable(if (pulse > 0) 22f else 0f) }
+    LaunchedEffect(pulse) {
+        if (pulse > 0) enterOffset.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 540f))
+    }
+    val exitLift by animateFloatAsState(if (exiting) -20f else 0f, tween(80, easing = FastOutLinearInEasing))
+    val exitAlpha by animateFloatAsState(if (exiting) 0.92f else 1f, tween(80))
     Box(
         modifier = modifier
             .fillMaxSize()
-            .then(blurModifier)
-            .graphicsLayer { translationY = exitLift.dp.toPx(); alpha = exitAlpha }
+            .graphicsLayer {
+                translationY = (exitLift + enterOffset.value).dp.toPx()
+                alpha = exitAlpha
+            }
     ) { content() }
 }
 

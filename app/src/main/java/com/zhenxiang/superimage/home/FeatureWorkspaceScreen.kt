@@ -39,9 +39,7 @@ fun FeatureWorkspaceScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val handleBack = {
-        CerolynnTransitionController.runTransition(scope) { onBack() }
-    }
+    val handleBack = { onBack() }
     BackHandler { handleBack() }
 
     val availableBrains = remember(feature.id) { AiBrainRegistry.brainsForFeature(feature.id) }
