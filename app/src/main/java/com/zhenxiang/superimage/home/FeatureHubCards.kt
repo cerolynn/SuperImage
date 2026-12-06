@@ -72,7 +72,7 @@ fun CategoryBubbleChip(label: String, selected: Boolean, onLongClick: (() -> Uni
         shape = CircleShape,
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
         border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-        modifier = Modifier.clip(CircleShape).cerolynnInteractiveSink(0.93f, 45L, onLongClick = onLongClick, onClick = onClick)
+        modifier = Modifier.clip(CircleShape).cerolynnCategoryChipSink(0.93f, 45L, onLongClick, onClick)
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
     }
