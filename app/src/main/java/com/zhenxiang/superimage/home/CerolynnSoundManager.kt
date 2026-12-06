@@ -1,4 +1,5 @@
 package com.zhenxiang.superimage.home
+import android.os.SystemClock
 
 import android.content.Context
 import android.media.*
@@ -36,7 +37,36 @@ object CerolynnSoundManager {
             .build().also { pool = it }
     }
 
+    private var lastTapUptimeMs = 0L
+
+    fun prewarm(context: Context) {
+        val s = CerolynnPrefsRepository.loadAppSettings(context)
+        runCatching {
+            val sp = ensurePool()
+            when (s.touchSoundMode) {
+                "None", "Off", "" -> Unit
+                "Custom" -> s.touchSoundUri?.let { path ->
+                    val f = File(path).takeIf { it.exists() } ?: return
+                    val key = "${f.absolutePath}_${f.lastModified()}"
+                    if (loadedCustomKey != key) {
+                        loadedCustomKey = key
+                        loadedCustomSoundId = sp.load(f.absolutePath, 1)
+                    }
+                }
+                else -> builtInSounds.find { it.id == s.touchSoundMode }?.let { snd ->
+                    if (!loadedRaw.containsKey(snd.resId)) {
+                        loadedRaw[snd.resId] = sp.load(context.applicationContext, snd.resId, 1)
+                    }
+                }
+            }
+        }
+    }
+
     fun playTap(context: Context) {
+        if (CerolynnSettingsNavState.route == "sound") return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastTapUptimeMs < 85L) return
+        lastTapUptimeMs = now
         val s = CerolynnPrefsRepository.loadAppSettings(context)
         when (s.touchSoundMode) {
             "None", "Off", "" -> return

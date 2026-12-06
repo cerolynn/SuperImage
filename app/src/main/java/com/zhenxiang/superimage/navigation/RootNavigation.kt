@@ -6,10 +6,12 @@ import com.arkivanov.decompose.extensions.compose.LocalLifecycleOwner
 import com.arkivanov.decompose.extensions.compose.jetbrains.stack.Children
 import com.zhenxiang.superimage.home.HomePage
 import com.zhenxiang.superimage.settings.SettingsPage
+import com.zhenxiang.superimage.ui.mono.CerolynnGlobalTouchOverlay
 import com.zhenxiang.superimage.ui.mono.CerolynnScreenBlurWrapper
 
 @Composable
-fun RootNavigation(rootComponent: RootComponent) = CerolynnScreenBlurWrapper {
+fun RootNavigation(rootComponent: RootComponent) = CerolynnGlobalTouchOverlay {
+    CerolynnScreenBlurWrapper {
     Children(rootComponent.childStack) {
         val child = it.instance
         CompositionLocalProvider(LocalLifecycleOwner provides child.component) {
@@ -19,4 +21,5 @@ fun RootNavigation(rootComponent: RootComponent) = CerolynnScreenBlurWrapper {
             }
         }
     }
+}
 }

@@ -275,7 +275,10 @@ private fun FeatureArtIllustration(feature: FeatureCardItem, modifier: Modifier 
         "bg_remover" -> R.drawable.ic_feat_default_bg
         else -> null
     }
-    if (defaultRes != null) {
+    val cachedBmp = remember(feature.id, CerolynnAssetCache.isWarmed) { CerolynnAssetCache.getFeatureBitmap(feature.id) }
+    if (cachedBmp != null) {
+        Image(bitmap = cachedBmp, contentDescription = feature.title, contentScale = ContentScale.Crop, modifier = modifier)
+    } else if (defaultRes != null) {
         Image(painter = painterResource(id = defaultRes), contentDescription = feature.title, contentScale = ContentScale.Crop, modifier = modifier)
     } else {
         Canvas(modifier = modifier) {

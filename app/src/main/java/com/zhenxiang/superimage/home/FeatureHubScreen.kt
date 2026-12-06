@@ -50,9 +50,17 @@ fun FeatureHubScreen(
     var editingFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
     var refreshTrigger by remember { mutableStateOf(0) }
 
+    var wasHubVisible by remember { mutableStateOf(isHubVisible) }
+    LaunchedEffect(isHubVisible) {
+        if (isHubVisible && !wasHubVisible) refreshTrigger++
+        wasHubVisible = isHubVisible
+    }
+    LaunchedEffect(CerolynnPrefsRepository.headerRevision) { headerConfig = CerolynnPrefsRepository.loadHomeHeaderConfig(context) }
+    LaunchedEffect(CerolynnPrefsRepository.categoriesRevision) { categories = CerolynnPrefsRepository.loadCategories(context) }
+    LaunchedEffect(CerolynnPrefsRepository.featuresRevision) { features = CerolynnPrefsRepository.loadFeatures(context) }
     val settingsRev = CerolynnPrefsRepository.settingsRevision
     LaunchedEffect(settingsRev) {
-        headerConfig = CerolynnPrefsRepository.loadHomeHeaderConfig(context)
+        appSettings = CerolynnPrefsRepository.loadAppSettings(context)
         appSettings = CerolynnPrefsRepository.loadAppSettings(context)
         categories = CerolynnPrefsRepository.loadCategories(context)
         features = CerolynnPrefsRepository.loadFeatures(context)

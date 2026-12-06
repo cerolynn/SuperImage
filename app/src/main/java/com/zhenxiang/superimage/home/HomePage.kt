@@ -61,6 +61,7 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
         }
     }
 
+    val pageContext = LocalContext.current
     var activeFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
 
     var lastRenderedFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
@@ -81,7 +82,7 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
         ) {
             FeatureHubScreen(
                 navigation = component.navigation,
-                isHubVisible = !isWorkspaceOpen,
+                isHubVisible = !isWorkspaceOpen && !isWorkingNow,
                 onFeatureSelected = { chosenFeature ->
                     val defaultBrain = AiBrainRegistry.brainsForFeature(chosenFeature.id).first()
                     defaultBrain.esrganModel?.let { viewModel.selectedUpscalingModelFlow.tryEmit(it) }
@@ -107,6 +108,12 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
 
     val workProgressState by viewModel.workProgressFlow.collectAsStateWithLifecycle()
     val lockedInBackground by CerolynnProgressLock.isLockedInBackground.collectAsStateWithLifecycle()
+    val isSuccessState = workProgressState?.second is RealESRGANWorker.Progress.Success
+    val isWorkingNow = workProgressState != null && !isSuccessState
+    LaunchedEffect(isWorkingNow, isSuccessState) {
+        if (isWorkingNow) CerolynnAssetCache.onUpscaleStarted(pageContext)
+        else CerolynnAssetCache.onUpscaleFinished(pageContext)
+    }
 
     workProgressState?.let {
         if (!lockedInBackground) {

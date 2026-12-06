@@ -172,7 +172,7 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         SettingsNavCard(0, route, R.drawable.ic_cerolynn_theme, "Theme", themeLabel) { goTo("theme") }
                         SettingsNavCard(1, route, R.drawable.ic_cerolynn_ui, "Global Style", "${appSettings.accentMode} • ${appSettings.frameStyle}") { goTo("style") }
                         SettingsNavCard(2, route, R.drawable.ic_cerolynn_sound, "Touch Sound", "Aktif: ${appSettings.touchSoundMode}") { goTo("sound") }
-                        SettingsNavCard(3, route, R.drawable.ic_cerolynn_animasi, "Touch Animation", "Coming Soon • Efek sentuh layar") { goTo("anim") }
+                        SettingsNavCard(3, route, R.drawable.ic_cerolynn_animasi, "Touch Animation", "${appSettings.touchAnimTemplate} • Glow ${(appSettings.touchAnimGlow * 100).toInt()}%") { goTo("anim") }
                         SettingsNavCard(4, route, R.drawable.ic_cerolynn_home, "Homescreen", "${headerConfig.title} • Grid ${headerConfig.gridColumns}x • Banner") { goTo("homescreen") }
                         SettingsNavCard(5, route, R.drawable.ic_cerolynn_apk, "Icon", "Logo aplikasi utama (Crop 1:1)") { goTo("icon") }
                         SettingsNavCard(6, route, R.drawable.ic_cerolynn_transisi, "Transisi", "Blur ${(appSettings.blurStrength * 100).toInt()}% • Animasi ${if (appSettings.entranceAnimEnabled) "Aktif" else "Mati"}") { goTo("transisi") }
@@ -263,9 +263,40 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         }
                     }
                     "anim" -> {
-                        listOf("Off" to "None (Kosong)", "Cyan Halo" to "Template 1: Cyan Halo", "Ripple Pulse" to "Template 2: Ripple Pulse", "Starburst" to "Template 3: Starburst").forEachIndexed { i, (id, lbl) ->
-                            FullBlockSelectCard(i, route, if (id == "Off") R.drawable.ic_cerolynn_none else R.drawable.ic_cerolynn_animasi, lbl, "Coming Soon • Efek sentuh layar", appSettings.touchAnimTemplate == id) {
+                        listOf(
+                            Triple("Crystal", "Blue Archive Crystal", "Cincin cahaya + 3 pecahan segitiga kristal berputar"),
+                            Triple("Pulse", "Cincin Pulse Glow", "Lingkaran mengembang & menipis dengan pendaran lembut"),
+                            Triple("Off", "None (Mati)", "Matikan efek visual saat menyentuh layar")
+                        ).forEachIndexed { i, (id, lbl, desc) ->
+                            FullBlockSelectCard(i, route, if (id == "Off") R.drawable.ic_cerolynn_none else R.drawable.ic_cerolynn_animasi, lbl, desc, appSettings.touchAnimTemplate == id) {
                                 appSettings = appSettings.copy(touchAnimTemplate = id); CerolynnPrefsRepository.saveAppSettings(context, appSettings)
+                            }
+                        }
+                        if (appSettings.touchAnimTemplate != "Off") {
+                            Text("Sumber Warna Kristal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.cerolynnStaggeredEntrance(3, route))
+                            FullBlockSelectCard(4, route, R.drawable.ic_cerolynn_ui, "Default (Biru Kristal & Ungu)", "Palet kristal biru langit & ungu bercahaya", appSettings.touchAnimColorMode != "Global") {
+                                appSettings = appSettings.copy(touchAnimColorMode = "Default"); CerolynnPrefsRepository.saveAppSettings(context, appSettings)
+                            }
+                            FullBlockSelectCard(5, route, R.drawable.ic_cerolynn_theme, "Ikuti Global Style", "Gradasi kristal mengikuti warna tema aktif", appSettings.touchAnimColorMode == "Global") {
+                                appSettings = appSettings.copy(touchAnimColorMode = "Global"); CerolynnPrefsRepository.saveAppSettings(context, appSettings)
+                            }
+                            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(6, route)) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { appSettings = appSettings.copy(touchAnimInvertColors = !appSettings.touchAnimInvertColors); CerolynnPrefsRepository.saveAppSettings(context, appSettings) }) {
+                                        Text("Balik Susunan Warna (Primary ↔ Secondary)", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                                        Switch(checked = appSettings.touchAnimInvertColors, onCheckedChange = { appSettings = appSettings.copy(touchAnimInvertColors = it); CerolynnPrefsRepository.saveAppSettings(context, appSettings) })
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { appSettings = appSettings.copy(touchAnimHaptic = !appSettings.touchAnimHaptic); CerolynnPrefsRepository.saveAppSettings(context, appSettings) }) {
+                                        Text("Getaran Mikro (Micro-Haptic)", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                                        Switch(checked = appSettings.touchAnimHaptic, onCheckedChange = { appSettings = appSettings.copy(touchAnimHaptic = it); CerolynnPrefsRepository.saveAppSettings(context, appSettings) })
+                                    }
+                                    Text("Ukuran Efek (${(appSettings.touchAnimSize * 100).toInt()}%)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                    Slider(value = appSettings.touchAnimSize, valueRange = 0.6f..1.6f, onValueChange = { appSettings = appSettings.copy(touchAnimSize = it); CerolynnPrefsRepository.saveAppSettings(context, appSettings) })
+                                    Text("Kecepatan Animasi (${(appSettings.touchAnimSpeed * 100).toInt()}%)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                    Slider(value = appSettings.touchAnimSpeed, valueRange = 0.6f..1.6f, onValueChange = { appSettings = appSettings.copy(touchAnimSpeed = it); CerolynnPrefsRepository.saveAppSettings(context, appSettings) })
+                                    Text("Intensitas Glow (${(appSettings.touchAnimGlow * 100).toInt()}%)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                    Slider(value = appSettings.touchAnimGlow, valueRange = 0f..1f, onValueChange = { appSettings = appSettings.copy(touchAnimGlow = it); CerolynnPrefsRepository.saveAppSettings(context, appSettings) })
+                                }
                             }
                         }
                     }

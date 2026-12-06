@@ -50,8 +50,14 @@ data class CerolynnAppSettings(
     val speedPreset: Int = 0,
     val touchSoundMode: String = "None",
     val touchSoundUri: String? = null,
-    val touchAnimTemplate: String = "Off",
+    val touchAnimTemplate: String = "Crystal",
     val touchAnimUri: String? = null,
+    val touchAnimColorMode: String = "Default",
+    val touchAnimInvertColors: Boolean = false,
+    val touchAnimSize: Float = 1.0f,
+    val touchAnimSpeed: Float = 1.0f,
+    val touchAnimGlow: Float = 0.85f,
+    val touchAnimHaptic: Boolean = true,
     val launcherIconMode: String = "Default",
     val customLauncherIconPath: String? = null
 ) {
@@ -124,15 +130,33 @@ object CerolynnPrefsRepository {
                 speedPreset = obj.optInt("speedPreset", 0).coerceIn(0, 2),
                 touchSoundMode = if (savedSound == "Off") "None" else savedSound,
                 touchSoundUri = obj.optString("touchSoundUri").takeIf { it.isNotBlank() },
-                touchAnimTemplate = obj.optString("touchAnimTemplate", "Off"),
+                touchAnimTemplate = obj.optString("touchAnimTemplate", "Crystal"),
+
                 touchAnimUri = obj.optString("touchAnimUri").takeIf { it.isNotBlank() },
+
+                touchAnimColorMode = obj.optString("touchAnimColorMode", "Default"),
+
+                touchAnimInvertColors = obj.optBoolean("touchAnimInvertColors", false),
+
+                touchAnimSize = obj.optDouble("touchAnimSize", 1.0).toFloat().coerceIn(0.6f, 1.6f),
+
+                touchAnimSpeed = obj.optDouble("touchAnimSpeed", 1.0).toFloat().coerceIn(0.6f, 1.6f),
+
+                touchAnimGlow = obj.optDouble("touchAnimGlow", 0.85).toFloat().coerceIn(0f, 1f),
+
+                touchAnimHaptic = obj.optBoolean("touchAnimHaptic", true),
                 launcherIconMode = obj.optString("launcherIconMode", "Default"),
                 customLauncherIconPath = obj.optString("customLauncherIconPath").takeIf { it.isNotBlank() }
             )
         }.getOrDefault(CerolynnAppSettings()).also { cachedAppSettings = it }
     }
 
+    var headerRevision by mutableStateOf(0)
+    var categoriesRevision by mutableStateOf(0)
+    var featuresRevision by mutableStateOf(0)
+
     fun saveAppSettings(context: Context, s: CerolynnAppSettings) {
+        if (cachedAppSettings == s) return
         cachedAppSettings = s
         val obj = JSONObject().apply {
             put("accentMode", s.accentMode); put("customAccentHex", s.customAccentHex)
@@ -140,6 +164,9 @@ object CerolynnPrefsRepository {
             put("entranceAnimEnabled", s.entranceAnimEnabled); put("speedPreset", s.speedPreset)
             put("touchSoundMode", s.touchSoundMode); put("touchSoundUri", s.touchSoundUri ?: "")
             put("touchAnimTemplate", s.touchAnimTemplate); put("touchAnimUri", s.touchAnimUri ?: "")
+            put("touchAnimColorMode", s.touchAnimColorMode); put("touchAnimInvertColors", s.touchAnimInvertColors)
+            put("touchAnimSize", s.touchAnimSize.toDouble()); put("touchAnimSpeed", s.touchAnimSpeed.toDouble())
+            put("touchAnimGlow", s.touchAnimGlow.toDouble()); put("touchAnimHaptic", s.touchAnimHaptic)
             put("launcherIconMode", s.launcherIconMode); put("customLauncherIconPath", s.customLauncherIconPath ?: "")
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_APP_SETTINGS, obj.toString()).apply()
@@ -172,7 +199,7 @@ object CerolynnPrefsRepository {
             put("bannerUri", config.bannerUri ?: ""); put("bannerIsVideo", config.bannerIsVideo); put("bannerClickAction", config.bannerClickAction)
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_HOME_HEADER, obj.toString()).apply()
-        settingsRevision++
+        headerRevision++
     }
 
     fun loadCategories(context: Context): List<String> {

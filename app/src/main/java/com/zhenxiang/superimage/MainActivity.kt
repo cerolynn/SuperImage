@@ -12,6 +12,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.arkivanov.decompose.defaultComponentContext
+import com.zhenxiang.superimage.home.CerolynnAssetCache
 import com.zhenxiang.superimage.home.CerolynnPrefsRepository
 import com.zhenxiang.superimage.home.CerolynnProgressLock
 import com.zhenxiang.superimage.navigation.RootComponent
@@ -36,6 +37,7 @@ class MainActivity : AppCompatActivity() {
         }
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch { CerolynnAssetCache.prewarm(applicationContext) }
         handleNotificationIntent(intent)
         val rootComponent = RootComponent(defaultComponentContext())
         setContent {

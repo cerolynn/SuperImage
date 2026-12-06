@@ -1,4 +1,16 @@
 package com.zhenxiang.superimage.ui.mono
+import kotlin.math.sin
+import kotlin.math.cos
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.Canvas
 
 import android.os.Build
 import androidx.compose.animation.core.*
@@ -132,8 +144,7 @@ fun Modifier.cerolynnInteractiveSink(sinkScale: Float = 0.94f, delayBeforeAction
     this.graphicsLayer { scaleX = scaleAnim.value; scaleY = scaleAnim.value }
         .pointerInput(onClick) {
             detectTapGestures(onPress = {
-                CerolynnSoundManager.playTap(context)
-                scope.launch { scaleAnim.animateTo(sinkScale, spring(0.65f, 700f)) }
+                                scope.launch { scaleAnim.animateTo(sinkScale, spring(0.65f, 700f)) }
                 val released = tryAwaitRelease()
                 scope.launch { scaleAnim.animateTo(1f, spring(0.6f, 500f)) }
                 if (released) scope.launch { delay(delayBeforeActionMs); onClick() }
@@ -163,12 +174,135 @@ fun Modifier.cerolynnCategoryChipSink(
                 } else null,
                 onPress = {
                     longPressed = false
-                    CerolynnSoundManager.playTap(context)
-                    scope.launch { scaleAnim.animateTo(sinkScale, spring(0.65f, 700f)) }
+                                        scope.launch { scaleAnim.animateTo(sinkScale, spring(0.65f, 700f)) }
                     val released = tryAwaitRelease()
                     scope.launch { scaleAnim.animateTo(1f, spring(0.6f, 500f)) }
                     if (released && !longPressed) scope.launch { delay(delayBeforeActionMs); onClick() }
                 }
             )
         }
+}
+
+private data class CerolynnTouchRipple(val id: Long, val pos: Offset)
+
+@Composable
+fun CerolynnGlobalTouchOverlay(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val rev = CerolynnPrefsRepository.settingsRevision
+    val appSettings = remember(rev) { CerolynnPrefsRepository.loadAppSettings(context) }
+    val ripples = remember { mutableStateListOf<CerolynnTouchRipple>() }
+    val triPath = remember { Path() }
+    var nextId by remember { mutableStateOf(1L) }
+
+    val themePrimary = MaterialTheme.colorScheme.primary
+    val themeSecondary = MaterialTheme.colorScheme.secondary
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(appSettings.touchAnimTemplate, appSettings.touchSoundMode, appSettings.touchAnimHaptic) {
+                awaitPointerEventScope {
+                    val seenDown = HashSet<Long>()
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        for (change in event.changes) {
+                            val pid = change.id.value
+                            if (change.pressed) {
+                                if (seenDown.add(pid)) {
+                                    CerolynnSoundManager.playTap(context)
+                                    val tpl = appSettings.touchAnimTemplate
+                                    if (tpl != "Off" && tpl != "None") {
+                                        if (appSettings.touchAnimHaptic) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        if (ripples.size >= 6) ripples.removeAt(0)
+                                        ripples.add(CerolynnTouchRipple(nextId++, change.position))
+                                    }
+                                }
+                            } else {
+                                seenDown.remove(pid)
+                            }
+                        }
+                    }
+                }
+            }
+    ) {
+        content()
+        if (ripples.isNotEmpty()) {
+            val baseC1 = if (appSettings.touchAnimColorMode == "Global") {
+                if (appSettings.accentMode == "Custom") Color(appSettings.customAccentHex) else themePrimary
+            } else Color(0xFF38BDF8)
+            val baseC2 = if (appSettings.touchAnimColorMode == "Global") themeSecondary else Color(0xFFA855F7)
+            val c1 = if (appSettings.touchAnimInvertColors) baseC2 else baseC1
+            val c2 = if (appSettings.touchAnimInvertColors) baseC1 else baseC2
+            val sizeScale = appSettings.touchAnimSize
+            val speedScale = appSettings.touchAnimSpeed
+            val glow = appSettings.touchAnimGlow
+            val isCrystal = appSettings.touchAnimTemplate == "Crystal"
+
+            ripples.forEach { ripple ->
+                key(ripple.id) {
+                    val prog = remember { Animatable(0f) }
+                    LaunchedEffect(ripple.id) {
+                        val durMs = (440f / speedScale).toInt().coerceIn(220, 760)
+                        prog.animateTo(1f, tween(durMs, easing = LinearOutSlowInEasing))
+                        ripples.remove(ripple)
+                    }
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val p = prog.value
+                        val fade = ((1f - p) * (1f - p * 0.35f)).coerceIn(0f, 1f)
+                        val maxR = 44.dp.toPx() * sizeScale
+                        val r = maxR * (0.14f + 0.86f * p)
+                        val strokeCore = (3.2f * (1f - p * 0.72f)).dp.toPx() * sizeScale
+
+                        if (glow > 0.02f) {
+                            drawCircle(c2.copy(alpha = fade * 0.22f * glow), r, ripple.pos, style = Stroke(strokeCore * 4.2f))
+                            drawCircle(c1.copy(alpha = fade * 0.45f * glow), r, ripple.pos, style = Stroke(strokeCore * 2.1f))
+                        }
+                        drawCircle(c1.copy(alpha = fade * 0.85f), r, ripple.pos, style = Stroke(strokeCore * 1.25f))
+                        drawCircle(Color.White.copy(alpha = fade * 0.95f), r, ripple.pos, style = Stroke(strokeCore * 0.65f))
+
+                        if (isCrystal) {
+                            drawCrystalShard(triPath, ripple.pos, -38.0 + 42.0 * p, maxR * (0.55f + 0.62f * p), 6.2.dp.toPx() * sizeScale * (1f - p * 0.32f), 25f + 130f * p, c1, fade, glow)
+                            drawCrystalShard(triPath, ripple.pos, 155.0 - 32.0 * p, maxR * (0.28f + 0.52f * p), 5.0.dp.toPx() * sizeScale * (1f - p * 0.32f), -40f - 110f * p, c2, fade, glow)
+                            drawCrystalShard(triPath, ripple.pos, 58.0 + 28.0 * p, maxR * (0.30f + 0.56f * p), 4.6.dp.toPx() * sizeScale * (1f - p * 0.32f), 80f + 95f * p, c1, fade, glow)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawCrystalShard(
+    path: Path, origin: Offset, angleDeg: Double, dist: Float,
+    triR: Float, spinDeg: Float, tint: Color, fade: Float, glow: Float
+) {
+    val rad = Math.toRadians(angleDeg)
+    val cx = origin.x + (cos(rad) * dist).toFloat()
+    val cy = origin.y + (sin(rad) * dist).toFloat()
+    val center = Offset(cx, cy)
+
+    fun buildTri(scale: Float) {
+        path.reset()
+        val rr = triR * scale
+        for (k in 0 until 3) {
+            val a = Math.toRadians(k * 120.0 - 90.0)
+            val vx = cx + (cos(a) * rr).toFloat()
+            val vy = cy + (sin(a) * rr).toFloat()
+            if (k == 0) path.moveTo(vx, vy) else path.lineTo(vx, vy)
+        }
+        path.close()
+    }
+
+    rotate(degrees = spinDeg, pivot = center) {
+        if (glow > 0.02f) {
+            buildTri(1.48f)
+            drawPath(path, tint.copy(alpha = fade * 0.34f * glow))
+        }
+        buildTri(1.0f)
+        drawPath(path, tint.copy(alpha = fade * 0.84f))
+        drawPath(path, Color.White.copy(alpha = fade * 0.92f), style = Stroke(1.dp.toPx()))
+    }
 }
