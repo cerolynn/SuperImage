@@ -262,10 +262,21 @@ private fun InstantLoopVideoBanner(videoFile: File, isVisible: Boolean = true, m
 
 @Composable
 private fun FeatureArtIllustration(feature: FeatureCardItem, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width; val h = size.height; val c1 = feature.accentColor
-        drawCircle(c1.copy(alpha = 0.25f), w * 0.34f, Offset(w * 0.5f, h * 0.5f))
-        drawCircle(c1.copy(alpha = 0.48f), w * 0.20f, Offset(w * 0.5f, h * 0.5f))
-        drawLine(Color.White.copy(alpha = 0.65f), Offset(w * 0.5f, 0f), Offset(w * 0.5f, h), 1.5.dp.toPx())
+    val defaultRes = when (feature.id) {
+        "anime_hd" -> R.drawable.ic_feat_default_anime
+        "photo_hd" -> R.drawable.ic_feat_default_photo
+        "vector_hd" -> R.drawable.ic_feat_default_vector
+        "bg_remover" -> R.drawable.ic_feat_default_bg
+        else -> null
+    }
+    if (defaultRes != null) {
+        Image(painter = painterResource(id = defaultRes), contentDescription = feature.title, contentScale = ContentScale.Crop, modifier = modifier)
+    } else {
+        Canvas(modifier = modifier) {
+            val w = size.width; val h = size.height; val c1 = feature.accentColor
+            drawCircle(c1.copy(alpha = 0.25f), w * 0.34f, Offset(w * 0.5f, h * 0.5f))
+            drawCircle(c1.copy(alpha = 0.48f), w * 0.20f, Offset(w * 0.5f, h * 0.5f))
+            drawLine(Color.White.copy(alpha = 0.65f), Offset(w * 0.5f, 0f), Offset(w * 0.5f, h), 1.5.dp.toPx())
+        }
     }
 }
