@@ -62,6 +62,13 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
     }
 
     val pageContext = LocalContext.current
+    val workStateEarly by viewModel.workProgressFlow.collectAsStateWithLifecycle()
+    val isSuccessState = workStateEarly?.second is RealESRGANWorker.Progress.Success
+    val isWorkingNow = workStateEarly != null && !isSuccessState
+    LaunchedEffect(isWorkingNow, isSuccessState) {
+        if (isWorkingNow) CerolynnAssetCache.onUpscaleStarted(pageContext)
+        else CerolynnAssetCache.onUpscaleFinished(pageContext)
+    }
     var activeFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
 
     var lastRenderedFeature by remember { mutableStateOf<FeatureCardItem?>(null) }
@@ -108,12 +115,6 @@ fun HomePage(component: HomePageComponent) = component.viewModel.let { viewModel
 
     val workProgressState by viewModel.workProgressFlow.collectAsStateWithLifecycle()
     val lockedInBackground by CerolynnProgressLock.isLockedInBackground.collectAsStateWithLifecycle()
-    val isSuccessState = workProgressState?.second is RealESRGANWorker.Progress.Success
-    val isWorkingNow = workProgressState != null && !isSuccessState
-    LaunchedEffect(isWorkingNow, isSuccessState) {
-        if (isWorkingNow) CerolynnAssetCache.onUpscaleStarted(pageContext)
-        else CerolynnAssetCache.onUpscaleFinished(pageContext)
-    }
 
     workProgressState?.let {
         if (!lockedInBackground) {
