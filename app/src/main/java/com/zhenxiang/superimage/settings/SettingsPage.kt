@@ -113,14 +113,20 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
         },
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
-        AnimatedContent(
-            targetState = screenRoute,
-            transitionSpec = {
-                (slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 12 } + fadeIn(tween(160)))
-                    .togetherWith(slideOutVertically(tween(130, easing = FastOutLinearInEasing)) { -it / 14 } + fadeOut(tween(120)))
-            },
-            label = "settingsNav"
-        ) { route ->
+        val route = screenRoute
+        val routeProg = remember(route) { Animatable(0f) }
+        LaunchedEffect(route) {
+            routeProg.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val p = routeProg.value
+                    translationY = ((1f - p) * 14f).dp.toPx()
+                    alpha = 0.82f + (0.18f * p)
+                }
+        ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
