@@ -15,6 +15,7 @@ import java.io.FileOutputStream
 
 object CerolynnSettingsNavState {
     var route by mutableStateOf("root")
+    var directEntryFromBanner by mutableStateOf(false)
 }
 
 data class HomeHeaderConfig(
@@ -23,7 +24,8 @@ data class HomeHeaderConfig(
     val customLogoPath: String? = null,
     val gridColumns: Int = 2,
     val bannerUri: String? = null,
-    val bannerIsVideo: Boolean = false
+    val bannerIsVideo: Boolean = false,
+    val bannerClickAction: String = "settings:system_info"
 )
 
 data class FeatureCardItem(
@@ -65,6 +67,16 @@ object CerolynnPrefsRepository {
     private const val KEY_APP_SETTINGS = "app_settings_json"
 
     var settingsRevision by mutableStateOf(0)
+    @Volatile private var cachedAppSettings: CerolynnAppSettings? = null
+    @Volatile private var cachedHeaderConfig: HomeHeaderConfig? = null
+    @Volatile private var cachedCategories: List<String>? = null
+
+    fun invalidateCache() {
+        cachedAppSettings = null
+        cachedHeaderConfig = null
+        cachedCategories = null
+        settingsRevision++
+    }
 
     val defaultCategories = listOf("Semua", "Enhancer", "Anime & Ilustrasi", "Foto & Potret", "Vektor & Desain", "Tools")
     val availableTags = listOf("Tidak Ada", "HD", "AI", "TOOLS", "PRO", "ANIME")
@@ -98,6 +110,7 @@ object CerolynnPrefsRepository {
     }
 
     fun loadAppSettings(context: Context): CerolynnAppSettings {
+        cachedAppSettings?.let { return it }
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_APP_SETTINGS, null) ?: return CerolynnAppSettings()
         return runCatching {
             val obj = JSONObject(raw)
@@ -116,10 +129,11 @@ object CerolynnPrefsRepository {
                 launcherIconMode = obj.optString("launcherIconMode", "Default"),
                 customLauncherIconPath = obj.optString("customLauncherIconPath").takeIf { it.isNotBlank() }
             )
-        }.getOrDefault(CerolynnAppSettings())
+        }.getOrDefault(CerolynnAppSettings()).also { cachedAppSettings = it }
     }
 
     fun saveAppSettings(context: Context, s: CerolynnAppSettings) {
+        cachedAppSettings = s
         val obj = JSONObject().apply {
             put("accentMode", s.accentMode); put("customAccentHex", s.customAccentHex)
             put("frameStyle", s.frameStyle); put("blurStrength", s.blurStrength.toDouble())
@@ -133,6 +147,7 @@ object CerolynnPrefsRepository {
     }
 
     fun loadHomeHeaderConfig(context: Context): HomeHeaderConfig {
+        cachedHeaderConfig?.let { return it }
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_HOME_HEADER, null) ?: return HomeHeaderConfig()
         return runCatching {
             val obj = JSONObject(raw)
@@ -142,35 +157,39 @@ object CerolynnPrefsRepository {
                 customLogoPath = obj.optString("customLogoPath").takeIf { it.isNotBlank() && File(it).exists() },
                 gridColumns = obj.optInt("gridColumns", 2).coerceIn(2, 5),
                 bannerUri = obj.optString("bannerUri").takeIf { it.isNotBlank() && File(it).exists() },
-                bannerIsVideo = obj.optBoolean("bannerIsVideo", false)
+                bannerIsVideo = obj.optBoolean("bannerIsVideo", false),
+                bannerClickAction = obj.optString("bannerClickAction", "settings:system_info")
             )
-        }.getOrDefault(HomeHeaderConfig())
+        }.getOrDefault(HomeHeaderConfig()).also { cachedHeaderConfig = it }
     }
 
     fun saveHomeHeaderConfig(context: Context, config: HomeHeaderConfig) {
+        cachedHeaderConfig = config
         val obj = JSONObject().apply {
             put("title", config.title); put("subtitle", config.subtitle)
             put("customLogoPath", config.customLogoPath ?: "")
             put("gridColumns", config.gridColumns.coerceIn(2, 5))
-            put("bannerUri", config.bannerUri ?: ""); put("bannerIsVideo", config.bannerIsVideo)
+            put("bannerUri", config.bannerUri ?: ""); put("bannerIsVideo", config.bannerIsVideo); put("bannerClickAction", config.bannerClickAction)
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_HOME_HEADER, obj.toString()).apply()
         settingsRevision++
     }
 
     fun loadCategories(context: Context): List<String> {
+        cachedCategories?.let { return it }
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_CATEGORIES, null) ?: return defaultCategories
         return runCatching {
             val arr = JSONArray(raw); val list = mutableListOf<String>()
             for (i in 0 until arr.length()) { val item = arr.getString(i).trim(); if (item.isNotEmpty() && !list.contains(item)) list.add(item) }
             if (!list.contains("Semua")) list.add(0, "Semua"); list
-        }.getOrDefault(defaultCategories)
+        }.getOrDefault(defaultCategories).also { cachedCategories = it }
     }
 
     fun addCategory(context: Context, newCategory: String): List<String> {
         val clean = newCategory.trim(); val current = loadCategories(context).toMutableList()
         if (clean.isNotEmpty() && !current.any { it.equals(clean, ignoreCase = true) }) {
             current.add(clean)
+            cachedCategories = current
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_CATEGORIES, JSONArray().apply { current.forEach { put(it) } }.toString()).apply()
         }
         return current

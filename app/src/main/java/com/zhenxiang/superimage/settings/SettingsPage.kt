@@ -2,6 +2,7 @@ package com.zhenxiang.superimage.settings
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.BatteryManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
@@ -74,10 +75,16 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
     var showResetAllDialog by remember { mutableStateOf(false) }
 
     val navigateBack = {
-        when (screenRoute) {
-            "root" -> { CerolynnSettingsNavState.route = "root"; CerolynnTransitionController.runTransition(scope) { component.navigation.pop() } }
-            "ui_interface", "system_info" -> goTo("root")
-            else -> goTo("ui_interface")
+        if (CerolynnSettingsNavState.directEntryFromBanner) {
+            CerolynnSettingsNavState.directEntryFromBanner = false
+            CerolynnSettingsNavState.route = "root"
+            CerolynnTransitionController.runTransition(scope) { component.navigation.pop() }
+        } else {
+            when (screenRoute) {
+                "root" -> { CerolynnSettingsNavState.route = "root"; CerolynnTransitionController.runTransition(scope) { component.navigation.pop() } }
+                "ui_interface", "system_info" -> goTo("root")
+                else -> goTo("ui_interface")
+            }
         }
     }
     BackHandler { navigateBack() }
@@ -127,10 +134,20 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         SettingsNavCard(0, route, R.drawable.ic_cerolynn_ui, "UI Interface", "Theme, Global Style, Touch Sound, Homescreen, Icon, Transisi") { goTo("ui_interface") }
                         SettingsNavCard(1, route, R.drawable.ic_cerolynn_storage, "Folder Penyimpanan Hasil", "Pictures/$currentFolder") { showFolderDialog = true }
                         SettingsNavCard(2, route, R.drawable.ic_cerolynn_hardware, "System Info", "Spesifikasi perangkat, RAM, baterai & penyimpanan") { goTo("system_info") }
+                        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                         SettingsNavCard(3, route, R.drawable.ic_cerolynn_help, "Bantuan & Panduan", "Tips anti force close, tile size & multi-model AI") { showHelpDialog = true }
                         SettingsNavCard(4, route, R.drawable.ic_cerolynn_info, "Versi Aplikasi", "Cerolynn AI v${BuildConfig.VERSION_NAME}") { showVersionDialog = true }
                         SettingsNavCard(5, route, R.drawable.ic_cerolynn_license, "Lisensi Open Source", "Informasi lisensi komponen mesin AI") { showLicenseDialog = true }
-                        SettingsNavCard(6, route, R.drawable.ic_cerolynn_none, "Reset Semua Pengaturan", "Kembalikan seluruh tampilan & pengaturan ke awal") { showResetAllDialog = true }
+                        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFFDC2626), border = BorderStroke(1.dp, Color(0xFFEF4444)), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).cerolynnStaggeredEntrance(6, route).cerolynnInteractiveSink(0.96f, 55L) { showResetAllDialog = true }) {
+                            Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Image(painter = painterResource(id = R.drawable.ic_cerolynn_none), contentDescription = null, colorFilter = ColorFilter.tint(Color.White), modifier = Modifier.size(24.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Reset Semua Pengaturan", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                    Text("Kembalikan seluruh tampilan & pengaturan ke awal", style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = Color.White.copy(alpha = 0.88f), maxLines = 1)
+                                }
+                                Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = Color.White)
+                            }
+                        }
                     }
                     "ui_interface" -> {
                         val currentThemeMode by viewModel.themeMode.state
@@ -242,6 +259,7 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         var pendingLogoUri by remember { mutableStateOf<Uri?>(null) }
                         var pendingBannerImgUri by remember { mutableStateOf<Uri?>(null) }
                         var pendingBannerVidUri by remember { mutableStateOf<Uri?>(null) }
+                        var showBannerActionDialog by remember { mutableStateOf(false) }
                         val logoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { if (it != null) pendingLogoUri = it }
                         val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
                             if (uri != null) { if (context.contentResolver.getType(uri).orEmpty().startsWith("video/")) pendingBannerVidUri = uri else pendingBannerImgUri = uri }
@@ -308,7 +326,60 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                                     OutlinedButton(onClick = { bannerPicker.launch("*/*") }, modifier = Modifier.weight(1f)) { Text("Pilih Foto / Video") }
                                     NoneResetIconButton { headerConfig.bannerUri?.let { runCatching { File(it).delete() } }; headerConfig = headerConfig.copy(bannerUri = null, bannerIsVideo = false); CerolynnPrefsRepository.saveHomeHeaderConfig(context, headerConfig) }
                                 }
+                                val allFeatures = remember { CerolynnPrefsRepository.loadFeatures(context) }
+                                val actionLabel = remember(headerConfig.bannerClickAction, allFeatures) {
+                                    when (val a = headerConfig.bannerClickAction) {
+                                        "none" -> "None (Tidak Ada Aksi)"
+                                        "settings:root" -> "Pengaturan: Menu Utama"
+                                        "settings:ui_interface" -> "Pengaturan: UI Interface"
+                                        "settings:theme" -> "Pengaturan: Theme"
+                                        "settings:style" -> "Pengaturan: Global Style"
+                                        "settings:sound" -> "Pengaturan: Touch Sound"
+                                        "settings:homescreen" -> "Pengaturan: Homescreen"
+                                        "settings:transisi" -> "Pengaturan: Transisi"
+                                        "settings:system_info" -> "Pengaturan: System Info"
+                                        else -> if (a.startsWith("feature:")) "Fitur: " + (allFeatures.find { it.id == a.removePrefix("feature:") }?.title ?: "AI") else "Pengaturan: System Info"
+                                    }
+                                }
+                                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).cerolynnInteractiveSink(0.96f, 40L) { showBannerActionDialog = true }) {
+                                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Aksi Saat Banner Diketuk", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                                            Text(actionLabel, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = MaterialTheme.colorScheme.primary)
+                                        }
+                                        Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
                             }
+                        }
+                        if (showBannerActionDialog) {
+                            val allFeatures = remember { CerolynnPrefsRepository.loadFeatures(context) }
+                            val options = buildList {
+                                add("none" to "None (Tidak Ada Aksi)")
+                                add("settings:system_info" to "Pengaturan: System Info")
+                                add("settings:root" to "Pengaturan: Menu Utama")
+                                add("settings:ui_interface" to "Pengaturan: UI Interface")
+                                add("settings:theme" to "Pengaturan: Theme")
+                                add("settings:style" to "Pengaturan: Global Style")
+                                add("settings:sound" to "Pengaturan: Touch Sound")
+                                add("settings:homescreen" to "Pengaturan: Homescreen")
+                                add("settings:transisi" to "Pengaturan: Transisi")
+                                allFeatures.forEach { f -> add("feature:${f.id}" to "Fitur: ${f.title}") }
+                            }
+                            MonoAlertDialog(onDismissRequest = { showBannerActionDialog = false }, title = { Text("Tujuan Klik Banner") }, content = { pPad, _ ->
+                                Column(modifier = Modifier.padding(pPad).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    options.forEach { (actId, lbl) ->
+                                        val active = headerConfig.bannerClickAction == actId
+                                        Surface(shape = RoundedCornerShape(12.dp), color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)), modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).cerolynnInteractiveSink(0.96f, 35L) {
+                                            headerConfig = headerConfig.copy(bannerClickAction = actId)
+                                            CerolynnPrefsRepository.saveHomeHeaderConfig(context, headerConfig)
+                                            showBannerActionDialog = false
+                                        }) {
+                                            Text(lbl, style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Normal), color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
+                                        }
+                                    }
+                                }
+                            }, buttons = { MonoCancelDialogButton { showBannerActionDialog = false } })
                         }
                         pendingLogoUri?.let { uri -> SquareImageCropperDialog(sourceUri = uri, onDismiss = { pendingLogoUri = null }) { headerConfig = headerConfig.copy(customLogoPath = it); CerolynnPrefsRepository.saveHomeHeaderConfig(context, headerConfig); pendingLogoUri = null } }
                         pendingBannerImgUri?.let { uri -> Banner16x9ImageCropperDialog(sourceUri = uri, onDismiss = { pendingBannerImgUri = null }) { headerConfig = headerConfig.copy(bannerUri = it, bannerIsVideo = false); CerolynnPrefsRepository.saveHomeHeaderConfig(context, headerConfig); pendingBannerImgUri = null } }
@@ -410,12 +481,64 @@ private fun NoneResetIconButton(onClick: () -> Unit) {
 private fun SystemInfoSection(context: Context, routeKey: String) {
     val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+    val totRam = mi.totalMem / 1073741824.0
+    val availRam = mi.availMem / 1073741824.0
+    val usedRam = (totRam - availRam).coerceAtLeast(0.0)
+
     val stat = StatFs(Environment.getDataDirectory().path)
     val totGb = (stat.blockCountLong * stat.blockSizeLong) / 1073741824.0
     val freeGb = (stat.availableBlocksLong * stat.blockSizeLong) / 1073741824.0
-    listOf("Perangkat" to "${Build.MANUFACTURER.uppercase()} ${Build.MODEL}", "Android OS" to "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})", "RAM Tersedia" to String.format(Locale.US, "%.1f / %.1f GB", mi.availMem / 1073741824.0, mi.totalMem / 1073741824.0), "Penyimpanan" to String.format(Locale.US, "%.1f / %.1f GB", totGb - freeGb, totGb)).forEachIndexed { idx, (k, v) ->
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(idx, routeKey)) {
-            Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    val usedGb = (totGb - freeGb).coerceAtLeast(0.0)
+
+    val batIntent = remember { context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
+    val batLevel = batIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val batScale = batIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100)?.coerceAtLeast(1) ?: 100
+    val batPct = if (batLevel >= 0) (batLevel * 100) / batScale else 0
+    val batStatus = when (batIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+        BatteryManager.BATTERY_STATUS_CHARGING -> "Mengisi Daya"
+        BatteryManager.BATTERY_STATUS_FULL -> "Penuh"
+        else -> "Baterai Aktif"
+    }
+    val batTemp = (batIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
+    val batVolt = (batIntent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0) / 1000f
+
+    val socName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MODEL.isNotBlank() && Build.SOC_MODEL != "unknown") Build.SOC_MODEL else Build.HARDWARE.uppercase()
+    val cores = Runtime.getRuntime().availableProcessors()
+    val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+    val dm = context.resources.displayMetrics
+    val rt = Runtime.getRuntime()
+    val jvmUsed = (rt.totalMemory() - rt.freeMemory()) / (1024L * 1024L)
+    val jvmMax = rt.maxMemory() / (1024L * 1024L)
+
+    val vitalItems = listOf(
+        Triple(R.drawable.ic_cerolynn_hardware, "Prosesor & CPU", "$socName • $cores Core ($abi)"),
+        Triple(R.drawable.ic_cerolynn_ui, "Memori RAM", String.format(Locale.US, "Terpakai %.1f / %.1f GB (Sisa %.1f GB)", usedRam, totRam, availRam)),
+        Triple(R.drawable.ic_cerolynn_storage, "Penyimpanan Internal", String.format(Locale.US, "Terpakai %.1f / %.1f GB (Sisa %.1f GB)", usedGb, totGb, freeGb)),
+        Triple(R.drawable.ic_cerolynn_transisi, "Baterai & Daya", String.format(Locale.US, "%d%% • %s (%.1f°C • %.2fV)", batPct, batStatus, batTemp, batVolt))
+    )
+    vitalItems.forEachIndexed { idx, (iconRes, title, detail) ->
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(idx, routeKey)) {
+            Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painter = painterResource(id = iconRes), contentDescription = null, colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary), modifier = Modifier.size(24.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onPrimary)
+                    Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f))
+                }
+            }
+        }
+    }
+
+    val secSpecs = listOf(
+        "Model Perangkat" to "${Build.MANUFACTURER.uppercase()} ${Build.MODEL} (${Build.DEVICE})",
+        "Sistem Operasi" to "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+        "Patch Keamanan" to "${Build.VERSION.SECURITY_PATCH} • ${Build.ID}",
+        "Resolusi Layar" to "${dm.widthPixels} × ${dm.heightPixels} px (${dm.densityDpi} DPI)",
+        "Mesin AI Offline" to "MNN Inference Engine • FP16 / OpenCL",
+        "Heap Memori Aplikasi" to "$jvmUsed / $jvmMax MB"
+    )
+    secSpecs.forEachIndexed { idx, (k, v) ->
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)), modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(idx + vitalItems.size, routeKey)) {
+            Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(k, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(v, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
             }

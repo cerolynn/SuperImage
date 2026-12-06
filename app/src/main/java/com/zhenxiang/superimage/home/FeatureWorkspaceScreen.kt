@@ -90,7 +90,7 @@ fun FeatureWorkspaceScreen(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                         modifier = Modifier.cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 50L) {
                             isLargePreview = !isLargePreview
                         }
@@ -118,7 +118,7 @@ fun FeatureWorkspaceScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
                     modifier = Modifier.cerolynnInteractiveSink(sinkScale = 0.94f, delayBeforeActionMs = 60L) {
                         showOptionsDialog = true
                     }
@@ -188,7 +188,7 @@ fun FeatureWorkspaceScreen(
                         .padding(24.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, feature.accentColor.copy(alpha = 0.45f), RoundedCornerShape(24.dp))
+                        .border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
                         .cerolynnInteractiveSink(sinkScale = 0.95f, delayBeforeActionMs = 70L) {
                             picker.launch("image/*")
                         }

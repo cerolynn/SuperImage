@@ -62,6 +62,12 @@ fun FeatureHubScreen(
                 CerolynnHubTopBar(
                     headerConfig = headerConfig,
                     onRefreshClick = {
+                        CerolynnPrefsRepository.invalidateCache()
+                        runCatching { context.imageLoader.memoryCache?.clear() }
+                        headerConfig = CerolynnPrefsRepository.loadHomeHeaderConfig(context)
+                        appSettings = CerolynnPrefsRepository.loadAppSettings(context)
+                        categories = CerolynnPrefsRepository.loadCategories(context)
+                        features = CerolynnPrefsRepository.loadFeatures(context)
                         refreshTrigger++
                         CerolynnTransitionController.triggerBlurTransition()
                     },
@@ -94,7 +100,7 @@ fun FeatureHubScreen(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                         modifier = Modifier.cerolynnInteractiveSink(sinkScale = 0.92f, delayBeforeActionMs = 50L) {
                             showAddCategoryDialog = true
                         }
@@ -180,8 +186,26 @@ fun FeatureHubScreen(
                         LiveSystemReactorBanner(
                             headerConfig = headerConfig,
                             onBannerClick = {
-                                CerolynnTransitionController.runTransition(scope) {
-                                    navigation.push(RootComponent.Config.Settings)
+                                val act = headerConfig.bannerClickAction.trim()
+                                when {
+                                    act.equals("none", ignoreCase = true) || act.isEmpty() -> Unit
+                                    act.startsWith("settings:") -> {
+                                        val targetRoute = act.removePrefix("settings:").ifBlank { "root" }
+                                        CerolynnSettingsNavState.route = targetRoute
+                                        CerolynnSettingsNavState.directEntryFromBanner = targetRoute != "root"
+                                        CerolynnTransitionController.runTransition(scope) {
+                                            navigation.push(RootComponent.Config.Settings)
+                                        }
+                                    }
+                                    act.startsWith("feature:") -> {
+                                        val featId = act.removePrefix("feature:")
+                                        val targetFeat = features.find { it.id == featId }
+                                        if (targetFeat != null) {
+                                            CerolynnTransitionController.runTransition(scope) {
+                                                onFeatureSelected(targetFeat)
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         )

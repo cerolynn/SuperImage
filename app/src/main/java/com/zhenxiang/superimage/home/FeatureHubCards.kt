@@ -165,7 +165,7 @@ fun LiveSystemReactorBanner(headerConfig: HomeHeaderConfig, onBannerClick: () ->
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.5.dp, Color(0xFF70A5FF).copy(alpha = 0.55f)),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)

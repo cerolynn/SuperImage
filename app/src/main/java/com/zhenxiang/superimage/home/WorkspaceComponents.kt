@@ -111,7 +111,7 @@ fun LargePreviewWorkspaceView(
             itemsIndexed(queue) { index, item ->
                 val isSelected = index == activeIndex
                 Box(modifier = Modifier.size(54.dp)) {
-                    Surface(shape = RoundedCornerShape(12.dp), border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) defaultAccent else MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxSize().cerolynnInteractiveSink(0.92f, 40L) { onSelectIndex(index) }) {
+                    Surface(shape = RoundedCornerShape(12.dp), border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)), modifier = Modifier.fillMaxSize().cerolynnInteractiveSink(0.92f, 40L) { onSelectIndex(index) }) {
                         AsyncImage(model = item.tempFile, contentDescription = item.fileName, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
                     Surface(shape = CircleShape, color = Color(0xCC111318), modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(18.dp).clickable { onRemoveIndex(index) }) {
@@ -120,7 +120,7 @@ fun LargePreviewWorkspaceView(
                 }
             }
             item {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.size(54.dp).cerolynnInteractiveSink(0.92f, 45L, onAddMoreClick)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)), modifier = Modifier.size(54.dp).cerolynnInteractiveSink(0.92f, 45L, onAddMoreClick)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Add, contentDescription = "Tambah Foto", tint = MaterialTheme.colorScheme.onSurface) }
                 }
             }
@@ -137,7 +137,7 @@ fun SmallQueueListView(
         itemsIndexed(queue) { index, item ->
             val meta = rememberImageMetaSummary(item.tempFile, accentColor)
             val isSelected = index == activeIndex
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) accentColor else MaterialTheme.colorScheme.outline), modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(index).cerolynnInteractiveSink(0.96f, 50L) { onSelectIndex(index) }) {
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)), modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(index).cerolynnInteractiveSink(0.96f, 50L) { onSelectIndex(index) }) {
                 Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(model = item.tempFile, contentDescription = item.fileName, contentScale = ContentScale.Crop, modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)))
                     Spacer(modifier = Modifier.width(12.dp))
@@ -152,7 +152,7 @@ fun SmallQueueListView(
             }
         }
         item {
-            OutlinedButton(onClick = onAddMoreClick, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onAddMoreClick, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)), modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Add, contentDescription = null); Spacer(modifier = Modifier.width(6.dp)); Text("Tambah Gambar Lain")
             }
         }

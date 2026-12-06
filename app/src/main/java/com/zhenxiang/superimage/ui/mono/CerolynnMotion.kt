@@ -31,10 +31,10 @@ object CerolynnTransitionController {
         scope.launch {
             try {
                 isExiting = true
-                delay(120L)
+                delay(105L)
+                isExiting = false
                 onSwitchScreen()
                 enterPulse++
-                delay(20L)
             } finally {
                 isExiting = false
                 busy = false
@@ -68,18 +68,18 @@ fun Modifier.cerolynnStaggeredEntrance(index: Int, triggerKey: Any = Unit): Modi
     val animEnabled = remember(rev) { CerolynnPrefsRepository.loadAppSettings(context).entranceAnimEnabled }
     if (!animEnabled) return@composed this
 
-    val alphaAnim = remember(triggerKey) { Animatable(0f) }
-    val offsetYAnim = remember(triggerKey) { Animatable(24f) }
-    val scaleAnim = remember(triggerKey) { Animatable(0.96f) }
+    val progress = remember(triggerKey) { Animatable(0f) }
     LaunchedEffect(triggerKey) {
-        delay((index.coerceAtMost(8) * 35L))
-        launch { alphaAnim.animateTo(1f, tween(210, easing = FastOutSlowInEasing)) }
-        launch { offsetYAnim.animateTo(0f, spring(0.68f, 450f)) }
-        launch { scaleAnim.animateTo(1f, spring(0.72f, 470f)) }
+        val stagger = (index.coerceAtMost(7) * 28L)
+        if (stagger > 0L) delay(stagger)
+        progress.animateTo(1f, spring(dampingRatio = 0.76f, stiffness = 520f))
     }
     this.graphicsLayer {
-        alpha = alphaAnim.value; translationY = offsetYAnim.value.dp.toPx()
-        scaleX = scaleAnim.value; scaleY = scaleAnim.value
+        val p = progress.value.coerceIn(0f, 1.08f)
+        alpha = p.coerceIn(0f, 1f)
+        translationY = ((1f - p) * 20f).dp.toPx()
+        val s = 0.965f + (0.035f * p)
+        scaleX = s; scaleY = s
     }
 }
 
