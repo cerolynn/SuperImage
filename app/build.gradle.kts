@@ -18,8 +18,8 @@ android {
         applicationId = "com.cerolynn.superimage"
         minSdk = 24
         targetSdk = 33
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 102
+        versionName = "1.2.0"
 
         buildConfigField("String", "CHANGELOG_ASSET_NAME", "\"$changelogFileName\"")
 
@@ -36,6 +36,15 @@ android {
     }
     tasks.preBuild {
         dependsOn(copyArtifactsTask)
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("cerolynn.p12")
+            storePassword = "cerolynn123"
+            keyAlias = "cerolynn"
+            keyPassword = "cerolynn123"
+        }
     }
 
     buildTypes {

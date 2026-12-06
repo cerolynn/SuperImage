@@ -52,7 +52,9 @@ data class CerolynnAppSettings(
     val touchAnimUri: String? = null,
     val launcherIconMode: String = "Default",
     val customLauncherIconPath: String? = null
-)
+) {
+    val accentPreset: String get() = if (accentMode == "Custom") "Custom" else "Default Cyan"
+}
 
 object CerolynnPrefsRepository {
     private const val PREFS_NAME = "cerolynn_custom_ui_prefs"
@@ -256,4 +258,15 @@ object CerolynnPrefsRepository {
             outFile.absolutePath
         }.getOrNull()
     }
+
+    fun saveCroppedSquareBitmap(context: Context, sourceUri: Uri, fileName: String, maxSizePx: Int = 512): String? = runCatching {
+        val outFile = File(File(context.filesDir, "cerolynn_covers").apply { mkdirs() }, fileName)
+        context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            val bmp = BitmapFactory.decodeStream(input) ?: return null
+            val side = minOf(bmp.width, bmp.height)
+            val sc = Bitmap.createScaledBitmap(Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side), maxSizePx, maxSizePx, true)
+            FileOutputStream(outFile).use { sc.compress(Bitmap.CompressFormat.PNG, 95, it) }
+        }
+        outFile.absolutePath
+    }.getOrNull()
 }

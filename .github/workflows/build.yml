@@ -67,6 +67,9 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Generate Permanent Keystore
+        run: openssl pkcs12 -export -inkey app/signing/cerolynn_key.pem -in app/signing/cerolynn_cert.pem -out app/cerolynn.p12 -name cerolynn -passout pass:cerolynn123
+
       - name: Build Free Debug APK
         run: ./gradlew assembleFreeDebug --no-daemon
 
