@@ -18,8 +18,8 @@ android {
         applicationId = "com.cerolynn.superimage"
         minSdk = 24
         targetSdk = 33
-        versionCode = 110
-        versionName = "1.2.8"
+        versionCode = 111
+        versionName = "1.2.9"
 
         buildConfigField("String", "CHANGELOG_ASSET_NAME", "\"$changelogFileName\"")
 

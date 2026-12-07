@@ -13,6 +13,8 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.arkivanov.decompose.defaultComponentContext
 import com.zhenxiang.superimage.home.CerolynnAssetCache
+import com.zhenxiang.superimage.home.CerolynnIconManager
+import com.zhenxiang.superimage.home.CerolynnSoundManager
 import com.zhenxiang.superimage.home.CerolynnPrefsRepository
 import com.zhenxiang.superimage.home.CerolynnProgressLock
 import com.zhenxiang.superimage.navigation.RootComponent
@@ -35,9 +37,14 @@ class MainActivity : AppCompatActivity() {
                 delegate.localNightMode = it.delegateNightMode
             }
         }
-        installSplashScreen()
+        val splash = installSplashScreen()
+        val chosenIconRes = CerolynnIconManager.resolveResId(CerolynnPrefsRepository.loadAppSettings(this).launcherIconMode)
+        splash.setOnExitAnimationListener { splashView ->
+            (splashView.iconView as? android.widget.ImageView)?.setImageResource(chosenIconRes)
+            splashView.view.animate().alpha(0f).setDuration(110L).withEndAction { splashView.remove() }.start()
+        }
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch { CerolynnAssetCache.prewarm(applicationContext) }
+        lifecycleScope.launch { CerolynnAssetCache.prewarm(applicationContext); CerolynnSoundManager.prewarm(applicationContext) }
         handleNotificationIntent(intent)
         val rootComponent = RootComponent(defaultComponentContext())
         setContent {

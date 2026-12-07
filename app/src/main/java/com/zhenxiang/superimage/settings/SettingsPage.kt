@@ -116,7 +116,23 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
     ) { padding ->
         val route = screenRoute
         CompositionLocalProvider(LocalCerolynnExiting provides (isRouteExiting || CerolynnTransitionController.isExiting)) {
-            Column(
+            if (route == "icon") {
+                Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                    CerolynnIconPickerPane(
+                        activeIconId = appSettings.launcherIconMode,
+                        onApplyIcon = { chosenId ->
+                            appSettings = appSettings.copy(launcherIconMode = chosenId, customLauncherIconPath = null)
+                            CerolynnPrefsRepository.saveAppSettings(context, appSettings)
+                            CerolynnIconManager.applyLauncherIcon(context, chosenId)
+                        },
+                        onResetDefault = {
+                            appSettings = appSettings.copy(launcherIconMode = "default", customLauncherIconPath = null)
+                            CerolynnPrefsRepository.saveAppSettings(context, appSettings)
+                            CerolynnIconManager.applyLauncherIcon(context, "default")
+                        }
+                    )
+                }
+            } else Column(
                 modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -163,7 +179,7 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         SettingsNavCard(2, route, R.drawable.ic_cerolynn_sound, "Touch Sound", "Aktif: ${appSettings.touchSoundMode}") { goTo("sound") }
                         SettingsNavCard(3, route, R.drawable.ic_cerolynn_animasi, "Touch Animation", "${appSettings.touchAnimTemplate} • Glow ${(appSettings.touchAnimGlow * 100).toInt()}%") { goTo("anim") }
                         SettingsNavCard(4, route, R.drawable.ic_cerolynn_home, "Homescreen", "${headerConfig.title} • Grid ${headerConfig.gridColumns}x • Banner") { goTo("homescreen") }
-                        SettingsNavCard(5, route, R.drawable.ic_cerolynn_apk, "Icon", "Logo aplikasi utama (Crop 1:1)") { goTo("icon") }
+                        SettingsNavCard(5, route, R.drawable.ic_cerolynn_apk, "Icon", "Pilih logo aplikasi & warm-up (${appSettings.launcherIconMode})") { goTo("icon") }
                         SettingsNavCard(6, route, R.drawable.ic_cerolynn_transisi, "Transisi", "Blur ${(appSettings.blurStrength * 100).toInt()}% • Animasi ${if (appSettings.entranceAnimEnabled) "Aktif" else "Mati"}") { goTo("transisi") }
                     }
                     "theme" -> {
@@ -243,7 +259,7 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                             }
                         }
                         pendingTrimAudioUri?.let { uri ->
-                            AudioOneSecTrimmerDialog(sourceUri = uri, onDismiss = { pendingTrimAudioUri = null }) { savedWav ->
+                            CerolynnAudioCropSheet(sourceUri = uri, onDismiss = { pendingTrimAudioUri = null }) { savedWav ->
                                 appSettings = appSettings.copy(touchSoundMode = "Custom", touchSoundUri = savedWav)
                                 CerolynnPrefsRepository.saveAppSettings(context, appSettings)
                                 CerolynnSoundManager.playCustomFile(savedWav)
