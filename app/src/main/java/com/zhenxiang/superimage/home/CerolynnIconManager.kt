@@ -27,6 +27,7 @@ object CerolynnIconManager {
 
     @Volatile var reopenIconPickerOnStart: Boolean = false
     @Volatile var justAppliedLabel: String? = null
+    @Volatile var pendingKeepAlias: String? = null
 
     fun resolveResId(iconId: String?): Int =
         options.find { it.id.equals(iconId, ignoreCase = true) }?.resId ?: R.drawable.ic_cerolynn_app_default
@@ -53,15 +54,12 @@ object CerolynnIconManager {
             PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
             PackageManager.DONT_KILL_APP
         )
-        val relaunch = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            component = ComponentName(pkg, pkg + chosen.aliasClass)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            putExtra("cerolynn_disable_old_alias", oldAlias)
-            putExtra("cerolynn_applied_label", chosen.label)
-        }
-        activity.startActivity(relaunch)
-        activity.finish()
+        reopenIconPickerOnStart = true
+        justAppliedLabel = chosen.label
+        pendingKeepAlias = chosen.aliasClass
+
+        val restartIntent = Intent.makeRestartActivityTask(ComponentName(pkg, pkg + chosen.aliasClass))
+        activity.startActivity(restartIntent)
         @Suppress("DEPRECATION")
         activity.overridePendingTransition(0, 0)
         return true
