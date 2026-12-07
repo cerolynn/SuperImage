@@ -123,12 +123,12 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         onApplyIcon = { chosenId ->
                             appSettings = appSettings.copy(launcherIconMode = chosenId, customLauncherIconPath = null)
                             CerolynnPrefsRepository.saveAppSettings(context, appSettings)
-                            CerolynnIconManager.applyLauncherIcon(context, chosenId)
+                            CerolynnIconManager.queueLauncherIcon(chosenId)
                         },
                         onResetDefault = {
                             appSettings = appSettings.copy(launcherIconMode = "default", customLauncherIconPath = null)
                             CerolynnPrefsRepository.saveAppSettings(context, appSettings)
-                            CerolynnIconManager.applyLauncherIcon(context, "default")
+                            CerolynnIconManager.queueLauncherIcon("default")
                         }
                     )
                 }
@@ -341,7 +341,7 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))) {
                                         if (!headerConfig.customLogoPath.isNullOrBlank() && File(headerConfig.customLogoPath!!).exists()) AsyncImage(model = File(headerConfig.customLogoPath!!), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                        else Image(painter = painterResource(id = R.drawable.ic_cerolynn_mark), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                        else Image(painter = painterResource(id = R.drawable.ic_cerolynn_app_default), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                     }
                                     OutlinedButton(onClick = { logoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text("Pilih Foto Logo") }
                                     NoneResetIconButton { headerConfig = headerConfig.copy(customLogoPath = null); CerolynnPrefsRepository.saveHomeHeaderConfig(context, headerConfig) }
@@ -451,7 +451,7 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                                 Box(modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))) {
                                     val cp = appSettings.customLauncherIconPath
                                     if (!cp.isNullOrBlank() && File(cp).exists()) AsyncImage(model = File(cp), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                    else Image(painter = painterResource(id = R.drawable.ic_cerolynn_mark), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                    else Image(painter = painterResource(id = R.drawable.ic_cerolynn_app_default), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                                 }
                                 OutlinedButton(onClick = { iconPicker.launch("image/*") }, modifier = Modifier.weight(1f)) { Text("Ganti Icon Aplikasi") }
                                 NoneResetIconButton { appSettings = appSettings.copy(launcherIconMode = "Default", customLauncherIconPath = null); CerolynnPrefsRepository.saveAppSettings(context, appSettings) }

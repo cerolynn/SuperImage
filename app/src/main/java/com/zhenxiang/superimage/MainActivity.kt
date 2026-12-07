@@ -38,10 +38,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
         val splash = installSplashScreen()
-        val chosenIconRes = CerolynnIconManager.resolveResId(CerolynnPrefsRepository.loadAppSettings(this).launcherIconMode)
         splash.setOnExitAnimationListener { splashView ->
-            (splashView.iconView as? android.widget.ImageView)?.setImageResource(chosenIconRes)
-            splashView.view.animate().alpha(0f).setDuration(110L).withEndAction { splashView.remove() }.start()
+            (splashView.iconView as? android.widget.ImageView)?.apply {
+                setImageResource(R.drawable.ic_cerolynn_notif)
+                animate().scaleX(1.12f).scaleY(1.12f).setDuration(95L).withEndAction {
+                    animate().scaleX(0.92f).scaleY(0.92f).alpha(0f).setDuration(115L).withEndAction {
+                        splashView.remove()
+                    }.start()
+                }.start()
+            } ?: run {
+                splashView.view.animate().alpha(0f).setDuration(120L).withEndAction { splashView.remove() }.start()
+            }
         }
         super.onCreate(savedInstanceState)
         lifecycleScope.launch { CerolynnAssetCache.prewarm(applicationContext); CerolynnSoundManager.prewarm(applicationContext) }
@@ -59,6 +66,11 @@ class MainActivity : AppCompatActivity() {
                 RootNavigation(rootComponent)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        CerolynnIconManager.flushPendingIconChange(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -3,10 +3,12 @@ package com.zhenxiang.superimage.settings
 import android.app.WallpaperManager
 import android.media.MediaPlayer
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,9 +31,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
-import com.zhenxiang.superimage.R
 import com.zhenxiang.superimage.home.*
 import com.zhenxiang.superimage.ui.mono.cerolynnInteractiveSink
+import com.zhenxiang.superimage.ui.mono.cerolynnStaggeredEntrance
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -47,10 +49,13 @@ fun CerolynnIconPickerPane(
         runCatching { WallpaperManager.getInstance(context).drawable?.toBitmap(480, 300)?.asImageBitmap() }.getOrNull()
     }
     val previewRes = CerolynnIconManager.resolveResId(selectedId)
+    val iconRows = remember { CerolynnIconManager.options.chunked(4) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Box(
-            modifier = Modifier.fillMaxWidth().height(152.dp).clip(RoundedCornerShape(22.dp))
+            modifier = Modifier.fillMaxWidth().height(152.dp)
+                .cerolynnStaggeredEntrance(index = 0, triggerKey = "icon")
+                .clip(RoundedCornerShape(22.dp))
                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp))
         ) {
             if (wallpaperBmp != null) {
@@ -87,32 +92,46 @@ fun CerolynnIconPickerPane(
             }
         }
         Spacer(Modifier.height(12.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
+        LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 12.dp)
         ) {
-            items(CerolynnIconManager.options, key = { it.id }) { opt ->
-                val isChosen = opt.id == selectedId
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clip(RoundedCornerShape(16.dp))
-                        .background(if (isChosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface)
-                        .border(if (isChosen) 2.dp else 1.dp, if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
-                        .cerolynnInteractiveSink(0.93f, 25L) { selectedId = opt.id }
-                        .padding(8.dp)
+            itemsIndexed(iconRows) { rowIdx, rowOpts ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(index = rowIdx + 1, triggerKey = "icon"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Image(painter = painterResource(id = opt.resId), contentDescription = opt.label, contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
-                    Spacer(Modifier.height(4.dp))
-                    Text(opt.label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium)
+                    rowOpts.forEach { opt ->
+                        val isChosen = opt.id == selectedId
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                .background(if (isChosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface)
+                                .border(if (isChosen) 2.dp else 1.dp, if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                                .cerolynnInteractiveSink(0.93f, 25L) { selectedId = opt.id }
+                                .padding(8.dp)
+                        ) {
+                            Image(painter = painterResource(id = opt.resId), contentDescription = opt.label, contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
+                            Spacer(Modifier.height(4.dp))
+                            Text(opt.label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                    repeat(4 - rowOpts.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                .cerolynnStaggeredEntrance(index = iconRows.size + 1, triggerKey = "icon"),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             OutlinedButton(
-                onClick = { selectedId = "default"; onResetDefault() },
+                onClick = {
+                    selectedId = "default"
+                    onResetDefault()
+                    Toast.makeText(context, "Ikon direset ke Default", Toast.LENGTH_SHORT).show()
+                },
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                 shape = CircleShape,
                 modifier = Modifier.weight(1f).height(46.dp)
@@ -122,7 +141,10 @@ fun CerolynnIconPickerPane(
                 Text("Hapus", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
             }
             Button(
-                onClick = { onApplyIcon(selectedId) },
+                onClick = {
+                    onApplyIcon(selectedId)
+                    Toast.makeText(context, "Ikon diterapkan! Akan berubah saat keluar aplikasi", Toast.LENGTH_SHORT).show()
+                },
                 shape = CircleShape,
                 modifier = Modifier.weight(1f).height(46.dp)
             ) {

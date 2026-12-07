@@ -31,6 +31,16 @@ object CerolynnIconManager {
     fun resolveResId(iconId: String?): Int =
         options.find { it.id.equals(iconId, ignoreCase = true) }?.resId ?: R.drawable.ic_cerolynn_app_default
 
+    @Volatile var pendingIconId: String? = null
+
+    fun queueLauncherIcon(targetId: String) { pendingIconId = targetId }
+
+    fun flushPendingIconChange(context: Context) {
+        val target = pendingIconId ?: return
+        pendingIconId = null
+        runCatching { applyLauncherIcon(context, target) }
+    }
+
     fun applyLauncherIcon(context: Context, targetId: String) {
         val pm = context.packageManager
         val pkg = context.packageName

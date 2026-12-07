@@ -334,7 +334,7 @@ class RealESRGANWorker(
                 buildString {
                     append(getString(R.string.progress_and_estimated_time_template, value.coerceAtMost(100f).roundToInt(), TimeUtils.periodToString(this@with, estimatedMillisLeft)))
                     append('\n')
-                    append("Ketuk 'Lihat di APK' untuk memantau progres secara langsung.")
+                    append("Ketuk notifikasi untuk masuk ke progres.")
                 }.let { setBigContentText(it) }
             }
         }

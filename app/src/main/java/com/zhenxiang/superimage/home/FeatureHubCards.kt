@@ -49,7 +49,7 @@ fun CerolynnHubTopBar(headerConfig: HomeHeaderConfig, onRefreshClick: () -> Unit
             if (!headerConfig.customLogoPath.isNullOrBlank() && File(headerConfig.customLogoPath).exists()) {
                 AsyncImage(model = File(headerConfig.customLogoPath), contentDescription = "Logo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
-                Image(painter = painterResource(id = R.drawable.ic_cerolynn_mark), contentDescription = "Logo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Image(painter = painterResource(id = R.drawable.ic_cerolynn_app_default), contentDescription = "Logo", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
