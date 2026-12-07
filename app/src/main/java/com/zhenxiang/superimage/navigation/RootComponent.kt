@@ -16,7 +16,7 @@ class RootComponent(componentContext: ComponentContext): ComponentContext by com
 
     private val _childStack = childStack(
         source = navigation,
-        initialConfiguration = Config.Home,
+        initialConfiguration = if (com.zhenxiang.superimage.home.CerolynnIconManager.reopenIconPickerOnStart) Config.Settings else Config.Home,
         handleBackButton = true, // Pop the back stack on back button press
         childFactory = { config, componentContext ->
             when (config) {

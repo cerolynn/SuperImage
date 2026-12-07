@@ -1,5 +1,6 @@
 package com.zhenxiang.superimage.settings
 
+import android.app.Activity
 import android.app.WallpaperManager
 import android.media.MediaPlayer
 import android.net.Uri
@@ -61,21 +62,35 @@ fun CerolynnIconPickerPane(
         CerolynnIconManager.options.find { it.id == activeIconId.ifBlank { "default" } } ?: CerolynnIconManager.options.first()
     }
 
+    LaunchedEffect(Unit) {
+        val lbl = CerolynnIconManager.justAppliedLabel
+        if (!lbl.isNullOrBlank()) {
+            CerolynnIconManager.justAppliedLabel = null
+            appliedLabel = lbl
+            applyPhase = 3
+            delay(750L)
+            applyPhase = 0
+        }
+    }
+
     fun startApplySequence(targetId: String, isReset: Boolean) {
         if (applyPhase != 0) return
         val label = CerolynnIconManager.options.find { it.id == targetId }?.label ?: "Default"
         appliedLabel = label
         scope.launch {
             applyPhase = 1
-            withContext(Dispatchers.IO) { CerolynnIconManager.prepareLauncherIcon(context, targetId) }
-            delay(360L)
-            applyPhase = 2
             if (isReset) onResetDefault() else onApplyIcon(targetId)
-            refreshTick++
-            delay(320L)
-            applyPhase = 3
-            delay(650L)
-            applyPhase = 0
+            delay(360L)
+            val act = context as? Activity
+            val switched = act != null && CerolynnIconManager.switchIconWithoutCrash(act, targetId)
+            if (!switched) {
+                applyPhase = 2
+                refreshTick++
+                delay(300L)
+                applyPhase = 3
+                delay(650L)
+                applyPhase = 0
+            }
         }
     }
 

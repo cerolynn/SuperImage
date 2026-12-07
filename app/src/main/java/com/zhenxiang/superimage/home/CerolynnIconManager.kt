@@ -1,7 +1,9 @@
 package com.zhenxiang.superimage.home
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import com.zhenxiang.superimage.R
 
@@ -23,45 +25,57 @@ object CerolynnIconManager {
         CerolynnAppIconOption("default", "Default", ".LauncherDefault", R.drawable.ic_cerolynn_app_default)
     ) + (1..16).map { CerolynnAppIconOption("icon_$it", "Style $it", ".Launcher$it", iconResFor(it)) }
 
-    @Volatile private var sessionTaskAlias: String? = null
-    @Volatile private var latestChosenAlias: String? = null
+    @Volatile var reopenIconPickerOnStart: Boolean = false
+    @Volatile var justAppliedLabel: String? = null
 
     fun resolveResId(iconId: String?): Int =
         options.find { it.id.equals(iconId, ignoreCase = true) }?.resId ?: R.drawable.ic_cerolynn_app_default
 
-    fun prepareLauncherIcon(context: Context, targetId: String) {
+    fun getCurrentEnabledAlias(context: Context): String {
         val pm = context.packageManager
         val pkg = context.packageName
+        return options.find { opt ->
+            val st = pm.getComponentEnabledSetting(ComponentName(pkg, pkg + opt.aliasClass))
+            st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                (opt.id == "default" && st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+        }?.aliasClass ?: ".LauncherDefault"
+    }
+
+    fun switchIconWithoutCrash(activity: Activity, targetId: String): Boolean {
+        val pm = activity.packageManager
+        val pkg = activity.packageName
         val chosen = options.find { it.id.equals(targetId, ignoreCase = true) } ?: options.first()
-        if (sessionTaskAlias == null) {
-            sessionTaskAlias = options.find { opt ->
-                val st = pm.getComponentEnabledSetting(ComponentName(pkg, pkg + opt.aliasClass))
-                st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (opt.id == "default" && st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
-            }?.aliasClass ?: ".LauncherDefault"
+        val oldAlias = getCurrentEnabledAlias(activity)
+        if (oldAlias == chosen.aliasClass) return false
+
+        pm.setComponentEnabledSetting(
+            ComponentName(pkg, pkg + chosen.aliasClass),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+        )
+        val relaunch = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            component = ComponentName(pkg, pkg + chosen.aliasClass)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            putExtra("cerolynn_disable_old_alias", oldAlias)
+            putExtra("cerolynn_applied_label", chosen.label)
         }
-        latestChosenAlias = chosen.aliasClass
-        pm.setComponentEnabledSetting(ComponentName(pkg, pkg + chosen.aliasClass), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+        activity.startActivity(relaunch)
+        activity.finish()
+        @Suppress("DEPRECATION")
+        activity.overridePendingTransition(0, 0)
+        return true
+    }
+
+    fun finalizeOldAliasDisable(context: Context, keepAlias: String) {
+        val pm = context.packageManager
+        val pkg = context.packageName
         options.forEach { opt ->
-            if (opt.id != chosen.id && opt.aliasClass != sessionTaskAlias) {
+            if (opt.aliasClass != keepAlias) {
                 val comp = ComponentName(pkg, pkg + opt.aliasClass)
                 if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
                     pm.setComponentEnabledSetting(comp, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
                 }
-            }
-        }
-    }
-
-    fun flushPendingIconChange(context: Context) {
-        val oldAlias = sessionTaskAlias ?: return
-        val newAlias = latestChosenAlias
-        sessionTaskAlias = null
-        if (newAlias != null && oldAlias != newAlias) {
-            runCatching {
-                context.packageManager.setComponentEnabledSetting(
-                    ComponentName(context.packageName, context.packageName + oldAlias),
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP
-                )
             }
         }
     }

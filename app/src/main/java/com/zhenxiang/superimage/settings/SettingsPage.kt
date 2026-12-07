@@ -114,6 +114,12 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
         },
         contentWindowInsets = WindowInsets.safeDrawing
     ) { padding ->
+        LaunchedEffect(Unit) {
+            if (CerolynnIconManager.reopenIconPickerOnStart) {
+                CerolynnIconManager.reopenIconPickerOnStart = false
+                screenRoute = "icon"
+            }
+        }
         val route = screenRoute
         CompositionLocalProvider(LocalCerolynnExiting provides (isRouteExiting || CerolynnTransitionController.isExiting)) {
             if (route == "icon") {

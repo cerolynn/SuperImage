@@ -68,11 +68,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onStop() {
-        super.onStop()
-        CerolynnIconManager.flushPendingIconChange(applicationContext)
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -82,6 +77,16 @@ class MainActivity : AppCompatActivity() {
     private fun handleNotificationIntent(incoming: Intent?) {
         if (incoming?.getBooleanExtra("cerolynn_open_progress", false) == true) {
             CerolynnProgressLock.unlockFromNotification()
+        }
+        val appliedLabel = incoming?.getStringExtra("cerolynn_applied_label")
+        if (!appliedLabel.isNullOrBlank()) {
+            incoming.removeExtra("cerolynn_applied_label")
+            CerolynnIconManager.reopenIconPickerOnStart = true
+            CerolynnIconManager.justAppliedLabel = appliedLabel
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val keepAlias = CerolynnIconManager.getCurrentEnabledAlias(applicationContext)
+                CerolynnIconManager.finalizeOldAliasDisable(applicationContext, keepAlias)
+            }
         }
     }
 }
