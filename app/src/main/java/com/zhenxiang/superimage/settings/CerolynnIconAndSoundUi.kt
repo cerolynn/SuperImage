@@ -3,7 +3,7 @@ package com.zhenxiang.superimage.settings
 import android.app.WallpaperManager
 import android.media.MediaPlayer
 import android.net.Uri
-import android.widget.Toast
+import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,8 +35,10 @@ import androidx.core.graphics.drawable.toBitmap
 import com.zhenxiang.superimage.home.*
 import com.zhenxiang.superimage.ui.mono.cerolynnInteractiveSink
 import com.zhenxiang.superimage.ui.mono.cerolynnStaggeredEntrance
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun CerolynnIconPickerPane(
@@ -44,111 +47,197 @@ fun CerolynnIconPickerPane(
     onResetDefault: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedId by remember(activeIconId) { mutableStateOf(activeIconId.ifBlank { "default" }) }
+    var applyPhase by remember { mutableStateOf(0) }
+    var refreshTick by remember { mutableStateOf(0) }
+    var appliedLabel by remember { mutableStateOf("") }
     val wallpaperBmp = remember {
         runCatching { WallpaperManager.getInstance(context).drawable?.toBitmap(480, 300)?.asImageBitmap() }.getOrNull()
     }
     val previewRes = CerolynnIconManager.resolveResId(selectedId)
     val iconRows = remember { CerolynnIconManager.options.chunked(4) }
+    val activeOpt = remember(activeIconId, refreshTick) {
+        CerolynnIconManager.options.find { it.id == activeIconId.ifBlank { "default" } } ?: CerolynnIconManager.options.first()
+    }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Box(
-            modifier = Modifier.fillMaxWidth().height(152.dp)
-                .cerolynnStaggeredEntrance(index = 0, triggerKey = "icon")
-                .clip(RoundedCornerShape(22.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp))
-        ) {
-            if (wallpaperBmp != null) {
-                Image(bitmap = wallpaperBmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Box(modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1E3A5F), Color(0xFF3B82F6), Color(0xFF7C3AED)))))
-            }
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
-            Row(
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(26.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF22C55E).copy(alpha = 0.78f)))
-                    Spacer(Modifier.height(4.dp))
-                    Text("Galeri", fontSize = 10.sp, color = Color.White.copy(alpha = 0.85f))
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(
-                        painter = painterResource(id = previewRes),
-                        contentDescription = "Pratinjau Icon",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(62.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text("Cerolynn AI", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEC4899).copy(alpha = 0.78f)))
-                    Spacer(Modifier.height(4.dp))
-                    Text("Kamera", fontSize = 10.sp, color = Color.White.copy(alpha = 0.85f))
-                }
-            }
+    fun startApplySequence(targetId: String, isReset: Boolean) {
+        if (applyPhase != 0) return
+        val label = CerolynnIconManager.options.find { it.id == targetId }?.label ?: "Default"
+        appliedLabel = label
+        scope.launch {
+            applyPhase = 1
+            withContext(Dispatchers.IO) { CerolynnIconManager.prepareLauncherIcon(context, targetId) }
+            delay(360L)
+            applyPhase = 2
+            if (isReset) onResetDefault() else onApplyIcon(targetId)
+            refreshTick++
+            delay(320L)
+            applyPhase = 3
+            delay(650L)
+            applyPhase = 0
         }
-        Spacer(Modifier.height(12.dp))
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 12.dp)
-        ) {
-            itemsIndexed(iconRows) { rowIdx, rowOpts ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(index = rowIdx + 1, triggerKey = "icon"),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(152.dp)
+                    .cerolynnStaggeredEntrance(index = 0, triggerKey = "icon_$refreshTick")
+                    .clip(RoundedCornerShape(22.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp))
+            ) {
+                if (wallpaperBmp != null) {
+                    Image(bitmap = wallpaperBmp, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    Box(modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1E3A5F), Color(0xFF3B82F6), Color(0xFF7C3AED)))))
+                }
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f)))
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.55f),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
                 ) {
-                    rowOpts.forEach { opt ->
-                        val isChosen = opt.id == selectedId
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                .background(if (isChosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface)
-                                .border(if (isChosen) 2.dp else 1.dp, if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
-                                .cerolynnInteractiveSink(0.93f, 25L) { selectedId = opt.id }
-                                .padding(8.dp)
-                        ) {
-                            Image(painter = painterResource(id = opt.resId), contentDescription = opt.label, contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
-                            Spacer(Modifier.height(4.dp))
-                            Text(opt.label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium)
-                        }
+                    Text(
+                        "Aktif: ${activeOpt.label}",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF22C55E).copy(alpha = 0.78f)))
+                        Spacer(Modifier.height(4.dp))
+                        Text("Galeri", fontSize = 10.sp, color = Color.White.copy(alpha = 0.85f))
                     }
-                    repeat(4 - rowOpts.size) { Spacer(Modifier.weight(1f)) }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(
+                            painter = painterResource(id = previewRes),
+                            contentDescription = "Pratinjau Icon",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(62.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text("Cerolynn AI", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFEC4899).copy(alpha = 0.78f)))
+                        Spacer(Modifier.height(4.dp))
+                        Text("Kamera", fontSize = 10.sp, color = Color.White.copy(alpha = 0.85f))
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 12.dp)
+            ) {
+                itemsIndexed(iconRows) { rowIdx, rowOpts ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().cerolynnStaggeredEntrance(index = rowIdx + 1, triggerKey = "icon_$refreshTick"),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        rowOpts.forEach { opt ->
+                            val isChosen = opt.id == selectedId
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                    .background(if (isChosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface)
+                                    .border(if (isChosen) 2.dp else 1.dp, if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                                    .cerolynnInteractiveSink(0.93f, 25L) { selectedId = opt.id }
+                                    .padding(8.dp)
+                            ) {
+                                Image(painter = painterResource(id = opt.resId), contentDescription = opt.label, contentScale = ContentScale.Crop, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
+                                Spacer(Modifier.height(4.dp))
+                                Text(opt.label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium)
+                            }
+                        }
+                        repeat(4 - rowOpts.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                    .cerolynnStaggeredEntrance(index = iconRows.size + 1, triggerKey = "icon_$refreshTick"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = { selectedId = "default"; startApplySequence("default", true) },
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(46.dp)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Hapus", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = { startApplySequence(selectedId, false) },
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f).height(46.dp)
+                ) {
+                    Text("Terapkan", fontWeight = FontWeight.Bold)
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-                .cerolynnStaggeredEntrance(index = iconRows.size + 1, triggerKey = "icon"),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+
+        AnimatedVisibility(
+            visible = applyPhase > 0,
+            enter = fadeIn(),
+            exit = fadeOut()
         ) {
-            OutlinedButton(
-                onClick = {
-                    selectedId = "default"
-                    onResetDefault()
-                    Toast.makeText(context, "Ikon direset ke Default", Toast.LENGTH_SHORT).show()
-                },
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                shape = CircleShape,
-                modifier = Modifier.weight(1f).height(46.dp)
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.65f)).clickable(enabled = false) {},
+                contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Hapus", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-            }
-            Button(
-                onClick = {
-                    onApplyIcon(selectedId)
-                    Toast.makeText(context, "Ikon diterapkan! Akan berubah saat keluar aplikasi", Toast.LENGTH_SHORT).show()
-                },
-                shape = CircleShape,
-                modifier = Modifier.weight(1f).height(46.dp)
-            ) {
-                Text("Terapkan", fontWeight = FontWeight.Bold)
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.padding(horizontal = 32.dp).fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (applyPhase < 3) {
+                            CircularProgressIndicator(modifier = Modifier.size(40.dp), strokeWidth = 3.dp)
+                        } else {
+                            Surface(shape = CircleShape, color = Color(0xFF22C55E), modifier = Modifier.size(44.dp)) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                                }
+                            }
+                        }
+                        Text(
+                            when (applyPhase) {
+                                1 -> "Menerapkan Icon $appliedLabel..."
+                                2 -> "Menyegarkan Tampilan..."
+                                else -> "Ikon Berhasil Diganti!"
+                            },
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            when (applyPhase) {
+                                1 -> "Menyiapkan ikon baru di latar belakang tanpa lag"
+                                2 -> "Memperbarui pratinjau & konfigurasi sistem"
+                                else -> "Ikon $appliedLabel sudah aktif & akan tampil di layar utama"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
             }
         }
     }

@@ -123,12 +123,10 @@ fun SettingsPage(component: SettingsPageComponent) = component.viewModel.let { v
                         onApplyIcon = { chosenId ->
                             appSettings = appSettings.copy(launcherIconMode = chosenId, customLauncherIconPath = null)
                             CerolynnPrefsRepository.saveAppSettings(context, appSettings)
-                            CerolynnIconManager.queueLauncherIcon(chosenId)
                         },
                         onResetDefault = {
                             appSettings = appSettings.copy(launcherIconMode = "default", customLauncherIconPath = null)
                             CerolynnPrefsRepository.saveAppSettings(context, appSettings)
-                            CerolynnIconManager.queueLauncherIcon("default")
                         }
                     )
                 }
